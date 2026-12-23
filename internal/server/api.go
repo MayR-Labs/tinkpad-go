@@ -66,7 +66,7 @@ func (s *Server) routes() http.Handler {
 			return nil, err
 		},
 
-		"GET /api/pads/{id}/program": func(r *http.Request) (any, error) { return s.pads.ProgramOf(r.PathValue("id")) },
+		"GET /api/pads/{id}/program":  func(r *http.Request) (any, error) { return s.pads.ProgramOf(r.PathValue("id")) },
 		"GET /api/pads/{id}/versions": func(r *http.Request) (any, error) { return s.pads.VersionsFor(r.PathValue("id")) },
 		"PUT /api/pads/{id}/program": func(r *http.Request) (any, error) {
 			in, err := read[struct{ For, Path string }](r)
@@ -76,11 +76,11 @@ func (s *Server) routes() http.Handler {
 			return nil, s.pads.Choose(r.PathValue("id"), in.For, in.Path)
 		},
 		"POST /api/pads/{id}/run": func(r *http.Request) (any, error) {
-			in, err := read[struct{ Code string }](r)
+			in, err := read[struct{ Code, Agreed string }](r)
 			if err != nil {
 				return nil, err
 			}
-			return nil, s.pads.Run(r.PathValue("id"), in.Code)
+			return nil, s.pads.Run(r.PathValue("id"), in.Code, in.Agreed)
 		},
 		"POST /api/pads/{id}/stop":  func(r *http.Request) (any, error) { return nil, s.pads.Stop(r.PathValue("id")) },
 		"POST /api/pads/{id}/clear": func(r *http.Request) (any, error) { return nil, s.pads.Clear(r.PathValue("id")) },

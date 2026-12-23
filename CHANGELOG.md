@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - **Go pads**, alone or inside a Go project. No `package`, `main()` or imports of the standard library are needed, and in a project the `internal` packages can be imported too. Nothing is written to the project.
 - **Choose a version for a pad, a project or all pads.** Click the version above the code to see every one installed, from the `PATH` and from version managers such as nvm, Herd, pyenv and Homebrew. When a project asks for a version you have, one button uses it.
+- **Warnings in every kind of project**, not only Laravel. A project whose settings say production, or whose database is on another computer, is marked, and Tinkpad asks before the first run. It looks again at every run, so a changed `.env` is noticed.
 
 ## [0.3.0] - 2026-12-23
 

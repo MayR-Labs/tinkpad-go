@@ -4,8 +4,21 @@
 
 Tinkpad isn't a sandbox. Code in a pad can do what you can do in a terminal: read and delete files, use the network, change the project's database. Only run code you understand.
 
-- When a Laravel project's `.env` says `APP_ENV=production`, the pad is marked, and Tinkpad asks before the first run. Other kinds of project aren't checked.
+- Tinkpad marks a project that looks live, and asks before the first run in it. It looks at the project's settings at every run, in every language. The next section says what it looks for.
 - There is no undo for what your code changed. In a database you can wrap a try in a transaction and roll it back.
+
+## Projects that look live
+
+A project is marked **production** when one of these holds:
+
+- `.env`, `.env.local` or the shell you opened the project from sets `APP_ENV`, `NODE_ENV`, `GO_ENV`, `DJANGO_ENV`, `FLASK_ENV`, `ENVIRONMENT`, `ENV` or a similar name to `production`, `prod` or `live`.
+- Django's settings module is called `production`, `prod` or `live`, or it has `DEBUG = False`.
+
+It is marked **remote database** when `DB_HOST`, `DATABASE_URL`, `PGHOST`, `MONGODB_URI`, `REDIS_URL` or a similar name points to another computer, or Django's settings name one as `HOST`. `localhost`, names without a dot such as `mysql`, and names that end in `.local`, `.localhost` or `.test` count as this computer.
+
+The shell's variables win over the files, as they do for the project itself. Once you agree, Tinkpad doesn't ask again until you reload the page or the reason changes.
+
+This is a help, not a guard. A project can keep its settings where Tinkpad doesn't look, and an address in your code isn't noticed.
 
 ## Stopping
 

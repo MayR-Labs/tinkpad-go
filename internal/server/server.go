@@ -291,6 +291,8 @@ func failure(err error) (status int, code string) {
 		return http.StatusNotFound, "not_found"
 	case errors.Is(err, pads.ErrBusy):
 		return http.StatusConflict, "busy"
+	case errors.As(err, new(pads.LiveError)):
+		return http.StatusConflict, "live"
 	}
 	return http.StatusUnprocessableEntity, "failed"
 }

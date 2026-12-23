@@ -18,8 +18,6 @@ type Project struct {
 	Name string `json:"name"`
 	// Kinds are the pads that fit it, the best one first
 	Kinds []string `json:"kinds"`
-	// Production is set when the project's own settings say it is one
-	Production bool `json:"production,omitempty"`
 	// Flutter projects can't run code that draws
 	Flutter bool `json:"flutter,omitempty"`
 }
@@ -67,7 +65,7 @@ func At(root string) *Project {
 			p.Kinds = append(p.Kinds, kind)
 		}
 	}
-	laravel := has("artisan") && has("bootstrap/app.php")
+	laravel := isLaravel(root)
 	django := DjangoSettings(root) != ""
 	add("laravel", laravel)
 	add("django", django)
@@ -79,17 +77,13 @@ func At(root string) *Project {
 	if len(p.Kinds) == 0 {
 		return nil
 	}
-	if laravel {
-		p.Production = production.MatchString(text(root, ".env"))
-	}
 	p.Flutter = flutter.MatchString(text(root, "pubspec.yaml"))
 	return p
 }
 
 var (
-	settings   = regexp.MustCompile(`DJANGO_SETTINGS_MODULE['"]\s*(?:,|\]\s*=)\s*['"]([\w.]+)['"]`)
-	production = regexp.MustCompile(`(?mi)^\s*APP_ENV\s*=\s*["']?prod(uction)?["']?\s*$`)
-	flutter    = regexp.MustCompile(`(?m)^\s+sdk:\s*flutter\s*$`)
+	settings = regexp.MustCompile(`DJANGO_SETTINGS_MODULE['"]\s*(?:,|\]\s*=)\s*['"]([\w.]+)['"]`)
+	flutter  = regexp.MustCompile(`(?m)^\s+sdk:\s*flutter\s*$`)
 )
 
 // DjangoSettings reads the settings module named in manage.py
@@ -98,6 +92,15 @@ func DjangoSettings(root string) string {
 		return m[1]
 	}
 	return ""
+}
+
+func isLaravel(root string) bool {
+	for _, n := range []string{"artisan", "bootstrap/app.php"} {
+		if _, err := os.Stat(filepath.Join(root, n)); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 func isNode(root string) bool {

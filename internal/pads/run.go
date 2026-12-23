@@ -3,10 +3,12 @@ package pads
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/MayR-Labs/tinkpad-go/internal/detect"
 	"github.com/MayR-Labs/tinkpad-go/internal/lang"
 	"github.com/MayR-Labs/tinkpad-go/internal/runner"
 )
@@ -23,8 +25,15 @@ func (a *activity) view() map[string]any {
 	return map[string]any{"id": a.id, "running": a.run != nil, "began": a.began, "events": slices.Clone(a.events)}
 }
 
-// Run starts a pad with this code
-func (p *Pads) Run(id, code string) error {
+// LiveError means the code would run against something live, and that the
+// person hasn't agreed to it. Its text says why.
+type LiveError struct{ detect.Live }
+
+func (e LiveError) Error() string { return e.Why }
+
+// Run starts a pad with this code. agreed is the reason not to, if the person
+// was shown one and wants to go on. It has to be the one that holds now.
+func (p *Pads) Run(id, code, agreed string) error {
 	if len(code) > maxCode {
 		return errors.New("that is too long for a pad")
 	}
@@ -40,6 +49,15 @@ func (p *Pads) Run(id, code string) error {
 		return errors.New("choose a language first")
 	}
 	environ, root, err := p.environ(pad)
+	if proj := p.project(pad.Project); proj != nil && err == nil {
+		before := proj.live
+		if p.look(proj); !reflect.DeepEqual(before, proj.live) {
+			p.changed()
+		}
+		if proj.live != nil && proj.live.Why != agreed {
+			err = LiveError{*proj.live}
+		}
+	}
 	settings, project, chosen := p.data.Settings, pad.Project, p.choice(pad, kind.Lang)
 	p.mu.Unlock()
 	if err != nil {

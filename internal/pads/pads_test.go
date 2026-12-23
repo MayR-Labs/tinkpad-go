@@ -2,6 +2,7 @@ package pads
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -218,7 +219,7 @@ func TestAnotherVersion(t *testing.T) {
 	if err != nil || got.Note != "This project asks for Node.js 26 (.nvmrc); running 24.22.3" || got.Problem != "" {
 		t.Errorf("%+v %v", got, err)
 	}
-	if err := p.Run(o.Pad, "1"); err != nil {
+	if err := p.Run(o.Pad, "1", ""); err != nil {
 		t.Errorf("it doesn't run: %v", err)
 	}
 	plain, _ := p.Open(Request{Dir: root, Kind: "node", Plain: true, Env: []string{"PATH=" + bin}})
@@ -299,6 +300,38 @@ func TestChoosingAVersion(t *testing.T) {
 	_ = os.Remove(other)
 	if got, _ := p.ProgramOf(second.ID); !strings.Contains(got.Problem, "chosen for this pad") {
 		t.Errorf("%+v", got)
+	}
+}
+
+// The daemon looks at every run, so a page that was open before the project's
+// settings changed asks too
+func TestLiveProjectsAsk(t *testing.T) {
+	root := folder(t, "package.json")
+	p := load(t, t.TempDir())
+	defer p.Close()
+	o, _ := p.Open(Request{Dir: root, Env: []string{"PATH=" + os.Getenv("PATH")}})
+	set := func(text string) { _ = os.WriteFile(filepath.Join(root, ".env"), []byte(text), 0o644) }
+	asks := func(agreed string) string {
+		var live LiveError
+		if err := p.Run(o.Pad, "1", agreed); errors.As(err, &live) {
+			return live.Why
+		}
+		return ""
+	}
+	if got := asks(""); got != "" {
+		t.Errorf("asked for nothing: %s", got)
+	}
+	set("APP_ENV=production")
+	why := asks("")
+	if why != "Its .env says APP_ENV=production" || p.data.Projects[0].live == nil {
+		t.Errorf("got %q", why)
+	}
+	if got := asks(why); got != "" {
+		t.Errorf("asked again: %s", got)
+	}
+	set("DATABASE_URL=mysql://me:secret@db.example.com/x")
+	if got := asks(why); got == "" || strings.Contains(got, "secret") {
+		t.Errorf("another reason: got %q", got)
 	}
 }
 

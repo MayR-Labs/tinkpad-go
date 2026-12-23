@@ -56,6 +56,7 @@ type Project struct {
 	Opened time.Time `json:"opened"`
 	// Programs are the ones chosen for its pads, by language
 	Programs map[string]string `json:"programs,omitempty"`
+	live     *detect.Live
 }
 
 type saved struct {
@@ -248,6 +249,7 @@ func (p *Pads) Open(r Request) (Opened, error) {
 		proj = p.remember(*found)
 		proj.Env = env.Basic(environ)
 		p.envs[proj.ID] = environ
+		p.look(proj)
 	} else if len(environ) > 0 {
 		p.data.Env = env.Basic(environ)
 	}
@@ -295,8 +297,12 @@ func (p *Pads) remember(d detect.Project) *Project {
 		p.data.Projects = append(p.data.Projects, proj)
 	}
 	proj.Project, proj.Opened = d, time.Now()
+	p.look(proj)
 	return proj
 }
+
+// look finds out whether a project's code would reach something live
+func (p *Pads) look(proj *Project) { proj.live = detect.LiveIn(proj.Root, p.shell(proj)) }
 
 // Names lists what can be typed after `tinkpad`
 func Names() string {
@@ -538,6 +544,7 @@ func (p *Pads) refresh() {
 	for _, proj := range p.data.Projects {
 		if d := detect.At(proj.Root); d != nil {
 			proj.Project = *d
+			p.look(proj)
 		}
 	}
 }
@@ -554,14 +561,20 @@ func (p *Pads) environ(pad *Pad) (environ []string, root string, err error) {
 	if st, err := os.Stat(proj.Root); err != nil || !st.IsDir() {
 		return nil, "", fmt.Errorf("the project's folder is gone: %s", proj.Root)
 	}
-	environ = p.envs[proj.ID]
+	return p.shell(proj), proj.Root, nil
+}
+
+// shell is the environment of the shell a project was opened from, or the
+// harmless part of it after a restart
+func (p *Pads) shell(proj *Project) []string {
+	environ := p.envs[proj.ID]
 	if environ == nil {
 		environ = proj.Env
 	}
 	if len(environ) == 0 {
 		environ = p.data.Env
 	}
-	return environ, proj.Root, nil
+	return environ
 }
 
 // ---------- pages ----------
@@ -654,6 +667,7 @@ type projectView struct {
 	detect.Project
 	Opened   time.Time         `json:"opened"`
 	Programs map[string]string `json:"programs,omitempty"`
+	Live     *detect.Live      `json:"live,omitempty"`
 }
 
 func (p *Pads) lists() message {
@@ -665,7 +679,7 @@ func (p *Pads) lists() message {
 		closed = append(closed, closedView{view(x), firstRunes(strings.TrimSpace(x.Code), 80)})
 	}
 	for _, x := range p.data.Projects {
-		projects = append(projects, projectView{x.Project, x.Opened, x.Programs})
+		projects = append(projects, projectView{x.Project, x.Opened, x.Programs, x.live})
 	}
 	slices.SortFunc(projects, func(a, b projectView) int { return b.Opened.Compare(a.Opened) })
 	return message{"t": "lists", "pads": open, "closed": closed, "projects": projects}

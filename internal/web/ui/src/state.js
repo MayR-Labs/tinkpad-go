@@ -170,18 +170,20 @@ export const findProgram = act(async (id, again) => {
 // choose picks the version a pad runs with: for the pad, its project or, with 'settings', every pad
 export const choose = act((id, where, path) => put(`/pads/${id}/program`, { for: where, path }))
 
-const sure = new Set() // production projects the person agreed to, until the page is loaded again
+// Why a project isn't one to try things in, once the person agreed to go on.
+// It is forgotten when the page is loaded again, and doesn't cover another reason.
+const agreed = {}
 export const run = act(async (id = S.at) => {
   const pad = padOf(id)
   if (!pad?.kind || S.runs[id]?.running) return
   const project = projectOf(pad)
-  if (project?.production && pad.kind === 'laravel' && !sure.has(project.id)) {
-    return open('confirm', { title: `Run this in ${project.name}?`, text: 'Its .env says APP_ENV=production, so this may change live data. You won’t be asked again until you reload this page.', yes: 'Run it', danger: true, run: () => { sure.add(project.id); run(id) } })
-  }
   try {
     await flush(id)
-    await post(`/pads/${id}/run`, { code: code[id] || '' })
+    await post(`/pads/${id}/run`, { code: code[id] || '', agreed: agreed[project?.id] || '' })
   } catch (e) {
+    if (e.code === 'live') {
+      return open('confirm', { title: `Run this in ${project.name}?`, text: `${e.message}. Your code runs for real there, and what it changes stays changed. You won’t be asked again until you reload this page.`, yes: 'Run it', danger: true, run: () => { agreed[project.id] = e.message; run(id) } })
+    }
     findProgram(id, true) // it may have been uninstalled
     throw e
   }
