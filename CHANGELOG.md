@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 
 - **Go pads**, alone or inside a Go project. No `package`, `main()` or imports of the standard library are needed, and in a project the `internal` packages can be imported too. Nothing is written to the project.
