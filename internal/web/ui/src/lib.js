@@ -44,9 +44,11 @@ export const Icon = ({ name }) => html`<svg class=${'i i-' + name} viewBox="0 0 
 // Mark is the logo: a notepad with a prompt on it, in the accent colour
 export const Mark = () => html`<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="page" d="M9.5 4.5H18.7L25.5 11.3V24.5A3 3 0 0 1 22.5 27.5H9.5A3 3 0 0 1 6.5 24.5V7.5A3 3 0 0 1 9.5 4.5Z" /><path d="M18.7 4.5V9.3A2 2 0 0 0 20.7 11.3H25.5" stroke-width="1.7" /><path d="M11 14.5L14.8 18 11 21.5M16.8 21.8H21" stroke-width="2.6" /></svg>`
 
-// Badge stands for a language, with its own colour
-const badges = { javascript: 'JS', node: 'N', php: 'php', laravel: 'L', python: 'Py', django: 'dj', dart: 'D' }
-export const Badge = ({ kind, big }) => html`<span class=${cx('badge', 'k-' + (kind || 'none'), big && 'big')} aria-hidden="true">${badges[kind] || '?'}</span>`
+// Badge is the logo of a language or framework (public/logos)
+const logos = ['javascript', 'node', 'php', 'laravel', 'python', 'django', 'dart']
+export const Badge = ({ kind, big }) => (logos.includes(kind)
+  ? html`<img class=${cx('badge', big && 'big')} src=${`logos/${kind}.svg`} alt="" draggable=${false} />`
+  : html`<span class=${cx('badge none', big && 'big')} aria-hidden="true">?</span>`)
 
 // hints show in an empty pad
 export const hints = {

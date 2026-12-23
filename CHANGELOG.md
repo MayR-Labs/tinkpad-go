@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The real logos of JavaScript, Node.js, PHP, Laravel, Python, Django and Dart, instead of letters on a coloured square.
+
+### Fixed
+
+- In a low window, the end of Settings, with the button that stops Tinkpad, was out of reach.
+
 ## [0.1.0] - 2026-12-23
 
 The first release.
