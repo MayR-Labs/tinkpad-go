@@ -633,7 +633,8 @@ func (p *Pads) Follow(version string) *Page {
 		runs[id] = a.view()
 	}
 	first := p.lists()
-	first["t"], first["version"], first["kinds"], first["settings"], first["runs"], first["os"] = "state", version, lang.Kinds, p.data.Settings, runs, runtime.GOOS
+	home, _ := os.UserHomeDir()
+	first["t"], first["version"], first["kinds"], first["settings"], first["runs"], first["home"] = "state", version, lang.Kinds, p.data.Settings, runs, home
 	first["codes"] = p.codes()
 	b, _ := json.Marshal(first)
 	pg.C <- append(b, '\n')

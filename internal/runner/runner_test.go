@@ -186,6 +186,7 @@ func TestJavaScript(t *testing.T) {
 		{"throws later", "setTimeout(() => { throw new Error('late') }, 5)", "!Error:late@1;"},
 		{"rejects", "Promise.reject(new Error('no'))", "!Error:no@1;"},
 		{"syntax", "let a = 1\nlet b = = 2", "!SyntaxError:Unexpected token '='@2;"},
+		{"not finished", "let a = 1\nif (a) {", "!SyntaxError:Unexpected end of input@2;"},
 		{"own SyntaxError", "console.log('once'); JSON.parse('{')", "~once\n!SyntaxError:"},
 		{"circular", "const a = { n: 1 }; a.me = a; a", "={n:1,me:the same Object again};"},
 		{"class", "class P { constructor() { this.x = 1 } }\nnew P()", "=P{x:1};"},

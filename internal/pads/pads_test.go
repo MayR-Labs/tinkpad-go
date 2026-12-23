@@ -183,7 +183,7 @@ func TestSettings(t *testing.T) {
 		}
 	}
 	s, _ := p.Set(json.RawMessage(`{"font":900,"accent":"\"><script>","layout":"x"}`))
-	if s.Font != 14 || s.Accent != "tangerine" || s.Layout != "auto" {
+	if s.Font != 14 || s.Accent != "violet" || s.Layout != "auto" {
 		t.Errorf("%+v", s)
 	}
 	abs, _ := filepath.Abs("php")

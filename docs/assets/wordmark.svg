@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 40" width="360" height="80" role="img" aria-label="Tinkpad by MLabs">
+  <g transform="translate(4 4)"><rect width="32" height="32" rx="8" fill="#6A3FD8"/><path d="M9.5 4.5H18.7L25.5 11.3V24.5A3 3 0 0 1 22.5 27.5H9.5A3 3 0 0 1 6.5 24.5V7.5A3 3 0 0 1 9.5 4.5Z" fill="#fff"/><path d="M18.7 4.5V9.3A2 2 0 0 0 20.7 11.3H25.5" fill="none" stroke="#6A3FD8" stroke-width="1.7"/><path d="M11 14.5L14.8 18 11 21.5M16.8 21.8H21" fill="none" stroke="#6A3FD8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="46" y="22" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" letter-spacing="-0.5" fill="#7F57E6">tink<tspan fill="#8D8B86">pad</tspan></text>
+  <text x="47" y="34.5" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="7.5" font-weight="500" letter-spacing="1.8" fill="#8D8B86">BY MLABS</text>
+</svg>

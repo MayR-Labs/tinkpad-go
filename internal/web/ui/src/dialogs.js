@@ -1,0 +1,125 @@
+// Dialogs, the history drawer, menus and the toast
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { html, cx, Icon, Badge, mod, alt, day, clock, took } from './lib.js'
+import { api, del, post } from './api.js'
+import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say } from './state.js'
+import { replace } from './editor.js'
+
+function Dialog({ title, children, foot, drawer, onClose = shut }) {
+  const box = useRef(null)
+  useLayoutEffect(() => {
+    const before = document.activeElement
+    const first = box.current.querySelector('[data-focus]') || box.current
+    first.focus({ preventScroll: true })
+    return () => before?.isConnected && before.focus({ preventScroll: true })
+  }, [])
+  const keys = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return onClose() }
+    if (e.key !== 'Tab') return
+    const all = [...box.current.querySelectorAll('button, input, select, a[href]')].filter((x) => !x.disabled && x.offsetParent)
+    const first = all[0], last = all[all.length - 1]
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last?.focus() } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus() }
+  }
+  return html`<div class=${cx('scrim', drawer && 'right')} onMouseDown=${(e) => e.target === e.currentTarget && onClose()}><div class=${drawer ? 'drawer' : 'dlg'} role="dialog" aria-modal="true" aria-label=${title} tabindex="-1" ref=${box} onKeyDown=${keys}>
+    <header><h2>${title}</h2><button type="button" class="b s q only" aria-label="Close" onClick=${onClose}><${Icon} name="x" /></button></header>
+    <div class="bd">${children}</div>${foot && html`<footer>${foot}</footer>`}</div></div>`
+}
+
+const Confirm = ({ title, text, yes, danger, run }) => html`<${Dialog} title=${title} foot=${html`<button type="button" class="b" data-focus=${danger || undefined} onClick=${shut}>Cancel</button><button type="button" data-focus=${!danger || undefined} class=${cx('b p', danger && 'bad')} onClick=${() => { shut(); run() }}>${yes}</button>`}><p>${text}</p><//>`
+
+// ---------- settings ----------
+
+const accents = ['violet', 'cobalt', 'sky', 'teal', 'plum', 'slate']
+const Seg = ({ value, options, onChange, label }) => html`<div class="seg" role="group" aria-label=${label}>${options.map(([v, l]) => html`<button type="button" key=${v} class=${v === value ? 'on' : ''} aria-pressed=${v === value} onClick=${() => onChange(v)}>${l}</button>`)}</div>`
+const Row = ({ label, note, children }) => html`<div class="setting"><div><strong>${label}</strong>${note && html`<small>${note}</small>`}</div>${children}</div>`
+
+function Program({ p }) {
+  const [v, setV] = useState(S.settings.programs[p.lang] || '')
+  const save = () => v.trim() !== (S.settings.programs[p.lang] || '') && set({ programs: { ...S.settings.programs, [p.lang]: v.trim() } })
+  return html`<label class="setting"><strong>${p.name}</strong><input class="in" value=${v} spellcheck=${false} autocomplete="off" placeholder=${p.path || 'Not installed'} onInput=${(e) => setV(e.target.value)} onBlur=${save} onKeyDown=${(e) => e.key === 'Enter' && save()} /></label>`
+}
+
+function Settings() {
+  const s = S.settings, [programs, setPrograms] = useState([])
+  useEffect(() => { api('/programs').then(setPrograms, fail) }, [])
+  const end = () => open('confirm', { title: 'Stop Tinkpad?', text: 'Code that is still running stops too. Your pads are kept for the next time you run tinkpad.', yes: 'Stop it', danger: true, run: act(() => post('/stop')) })
+  return html`<${Dialog} title="Settings" foot=${html`<button type="button" class="b d" onClick=${end}><${Icon} name="power" />Stop Tinkpad</button><span class="sp"></span><span class="faint small">Tinkpad ${S.version}</span>`}>
+    <${Row} label="Theme"><${Seg} label="Theme" value=${s.theme} options=${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]} onChange=${(theme) => set({ theme })} /><//>
+    <${Row} label="Colour"><div class="swatches">${accents.map((a) => html`<button type="button" key=${a} data-accent=${a} aria-label=${a} title=${a} aria-pressed=${s.accent === a} onClick=${() => set({ accent: a })}>${s.accent === a && html`<${Icon} name="check" />`}</button>`)}</div><//>
+    <${Row} label="Text size"><div class="step"><button type="button" class="b s only" aria-label="Smaller" disabled=${s.font <= 10} onClick=${() => set({ font: s.font - 1 })}>−</button><span>${s.font}</span><button type="button" class="b s only" aria-label="Larger" disabled=${s.font >= 28} onClick=${() => set({ font: s.font + 1 })}>+</button></div><//>
+    <${Row} label="Output"><${Seg} label="Where the output is" value=${s.layout} options=${[['auto', 'Automatic'], ['side', 'Beside'], ['below', 'Below']]} onChange=${(layout) => set({ layout })} /><//>
+    <${Row} label="Wrap long lines"><button type="button" class=${cx('switch', s.wrap && 'on')} role="switch" aria-checked=${s.wrap} aria-label="Wrap long lines" onClick=${() => set({ wrap: !s.wrap })}></button><//>
+    <${Row} label="Stop code after"><select class="in" aria-label="Stop code after" value=${String(s.timeout)} onChange=${(e) => set({ timeout: +e.target.value })}>${[[10, '10 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes'], [1800, '30 minutes'], [0, 'Never'], ...([10, 30, 60, 300, 1800, 0].includes(s.timeout) ? [] : [[s.timeout, took(s.timeout * 1000)]])].map(([v, l]) => html`<option key=${v} value=${String(v)}>${l}</option>`)}</select><//>
+    <h3>Programs</h3><p class="muted small">Tinkpad finds these by itself. To use another version, write its whole path.</p>
+    ${programs.map((p) => html`<${Program} key=${p.lang} p=${p} />`)}
+    <h3>Keys</h3><dl class="keys">${[[mod + 'Enter', 'Run'], [mod + '.', 'Stop'], [mod + '/', 'Comment'], [mod + 'F', 'Find in the code'], [alt + 'N', 'New pad'], [alt + 'W', 'Close the pad'], [alt + 'R', 'Reopen the last one closed'], [alt + '1 to 9', 'Go to a pad'], [alt + 'H', 'History']].map(([k, l]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${l}</dd></div>`)}</dl>
+  <//>`
+}
+
+// ---------- history ----------
+
+function History() {
+  const [list, setList] = useState(null), [q, setQ] = useState(''), [at, setAt] = useState(null)
+  useEffect(() => { api('/history').then(setList, fail) }, [])
+  const found = (list || []).filter((e) => !q || (e.code + ' ' + (e.projectName || '') + ' ' + e.kind).toLowerCase().includes(q.toLowerCase()))
+  const remove = act(async (e) => { await del(`/history/${e.id}`); setList(list.filter((x) => x !== e)) })
+  const fits = (e) => S.projects.some((p) => p.id === e.project && p.kinds.includes(e.kind))
+  const use = (e) => {
+    shut()
+    const project = e.project && fits(e) ? e.project : ''
+    newPad(e.project && !project ? { node: 'javascript', laravel: 'php', django: 'python' }[e.kind] || e.kind : e.kind, project, e.code)
+  }
+  const here = (e) => { shut(); setTimeout(() => replace(e.code)); say('Undo brings your code back') }
+  const all = () => open('confirm', { title: 'Delete the whole history?', text: 'Your open pads stay as they are.', yes: 'Delete it', danger: true, run: act(() => del('/history')) })
+  let last = ''
+  const pad = padOf()
+  return html`<${Dialog} drawer title="History" foot=${list?.length > 0 && html`<span class="faint small">The last 200 runs, on this computer</span><span class="sp"></span><button type="button" class="b s q" onClick=${all}>Delete all</button>`}>
+    <div class="find"><${Icon} name="search" /><input class="in" data-focus aria-label="Search the history" placeholder="Search" value=${q} onInput=${(e) => setQ(e.target.value)} /></div>
+    ${list && !found.length && html`<p class="muted">${q ? 'Nothing matches.' : 'What you run is kept here.'}</p>`}
+    ${found.map((e) => {
+      const d = day(e.at), head = d !== last
+      last = d
+      return html`${head && html`<h3 key=${d}>${d}</h3>`}<div key=${e.id} class=${cx('past', at === e.id && 'on')}><button type="button" class="main" aria-expanded=${at === e.id} onClick=${() => setAt(at === e.id ? null : e.id)}><${Badge} kind=${e.kind} /><pre>${at === e.id ? e.code : e.code.trim().split('\n').slice(0, 3).join('\n')}</pre></button>
+        <div class="foot"><span class="faint small cut">${clock(e.at)}, ${e.reason === 'done' ? took(e.ms) : { failed: 'failed', stopped: 'stopped', timeout: 'out of time', output: 'stopped' }[e.reason]}${e.projectName ? `, in ${e.projectName}` : `, ${kindOf(e.kind)?.name}`}</span><span class="sp"></span>
+          ${pad?.kind === e.kind && (pad.project || '') === (e.project || '') && html`<button type="button" class="tiny" onClick=${() => here(e)}>Use here</button>`}<button type="button" class="tiny" onClick=${() => use(e)}>New pad</button><button type="button" class="tiny" aria-label="Delete" title="Delete" onClick=${() => remove(e)}><${Icon} name="trash" /></button></div></div>`
+    })}
+  <//>`
+}
+
+export const Over = () => {
+  const o = S.over
+  if (!o) return null
+  if (o.kind === 'confirm') return html`<${Confirm} key="confirm" ...${o} />`
+  return o.kind === 'settings' ? html`<${Settings} key="settings" />` : html`<${History} key="history" />`
+}
+
+// ---------- menu and toast ----------
+
+export function Menu() {
+  const box = useRef(null), m = S.menu
+  const close = (back = true) => { S.menu = null; draw(); if (back === true) m?.from?.focus?.({ preventScroll: true }) }
+  useEffect(() => {
+    if (!m) return
+    const el = box.current, r = el.getBoundingClientRect()
+    el.style.left = Math.max(8, Math.min(m.x, innerWidth - r.width - 8)) + 'px'
+    el.style.top = Math.max(8, Math.min(m.y, innerHeight - r.height - 8)) + 'px'
+    el.querySelector('button')?.focus()
+    const away = (e) => { if (!el.contains(e.target)) close(false) }
+    addEventListener('mousedown', away, true)
+    addEventListener('resize', close)
+    return () => { removeEventListener('mousedown', away, true); removeEventListener('resize', close) }
+  }, [m])
+  if (!m) return null
+  const keys = (e) => {
+    const all = [...box.current.querySelectorAll('button')], i = all.indexOf(document.activeElement)
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key]
+    if (to !== undefined) { e.preventDefault(); all[(to + all.length) % all.length]?.focus() }
+    if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); close() }
+  }
+  return html`<div class="menu" role="menu" ref=${box} onKeyDown=${keys}>${m.items.map((it, i) => (it === '-' ? html`<hr key=${i} />` : html`<button type="button" key=${i} role="menuitem" onClick=${() => { close(false); act(it.run)() }}>${it.badge ? html`<${Badge} kind=${it.badge} />` : html`<${Icon} name=${it.icon} />`}<span>${it.label}</span>${it.note && html`<small class="cut">${it.note}</small>`}${it.on && html`<${Icon} name="check" />`}</button>`))}</div>`
+}
+
+export const Toast = () => {
+  const t = S.toast
+  return html`<div id="toast" class=${cx(t && 'on', t?.bad && 'bad')} role="status" aria-live="polite">${t && html`<span>${t.text}</span>${t.undo && html`<button type="button" onClick=${() => t.undo()}>Undo</button>`}<button type="button" class="x" aria-label="Dismiss" onClick=${() => { S.toast = null; draw() }}><${Icon} name="x" /></button>`}</div>`
+}

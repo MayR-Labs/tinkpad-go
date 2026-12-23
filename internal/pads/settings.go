@@ -25,7 +25,7 @@ type Settings struct {
 }
 
 func defaults() Settings {
-	return Settings{Theme: "system", Accent: "tangerine", Font: 14, Layout: "auto", Wrap: true, Timeout: 60, Programs: map[string]string{}}
+	return Settings{Theme: "system", Accent: "violet", Font: 14, Layout: "auto", Wrap: true, Timeout: 60, Programs: map[string]string{}}
 }
 
 // fix puts values that make no sense back to the usual ones

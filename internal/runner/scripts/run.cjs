@@ -301,8 +301,10 @@ async function main() {
   }
   const bad = r.exceptionDetails
   if (bad) {
-    const line = bad.lineNumber + 1, col = bad.columnNumber + 1
-    const at = r.began ? null : { file: 'pad.js', line, col: Math.max(1, line === 1 ? col - shift : col), fn: '', pad: true }
+    // Code that ends too soon fails on a line Tinkpad added
+    const all = code.split('\n'), past = bad.lineNumber >= all.length
+    const line = past ? all.length : bad.lineNumber + 1, col = past ? all[all.length - 1].length + 1 : bad.columnNumber + 1
+    const at = r.began ? null : { file: 'pad.js', line, col: Math.max(1, line === 1 && !past ? col - shift : col), fn: '', pad: true }
     error(await real(bad.exception), at)
     process.exitCode = 1
     session.disconnect()

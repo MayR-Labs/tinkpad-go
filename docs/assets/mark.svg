@@ -1,0 +1,5 @@
+<!-- Tinkpad in one colour: a notepad with a prompt on it -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" role="img" aria-label="Tinkpad">
+  <path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" d="M9.5 4.5H18.7L25.5 11.3V24.5A3 3 0 0 1 22.5 27.5H9.5A3 3 0 0 1 6.5 24.5V7.5A3 3 0 0 1 9.5 4.5Z"/>
+  <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M11 14.5L14.8 18 11 21.5M16.8 21.8H21"/>
+</svg>
