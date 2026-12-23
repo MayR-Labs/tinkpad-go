@@ -108,7 +108,8 @@ jobs:
 
       - name: Run the pads of every language
         env:
-          TINKPAD_TEST_LANGS: node,php,python,dart
+          # GitHub's Macs come without PHP
+          TINKPAD_TEST_LANGS: ${{ runner.os == 'macOS' && 'node,python,dart' || 'node,php,python,dart' }}
         run: go test -v ./internal/runner
 
       - name: Make the projects
