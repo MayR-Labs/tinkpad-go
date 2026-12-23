@@ -319,7 +319,8 @@ func TestPython(t *testing.T) {
 		{"indent", "def f():\nreturn 1", "~!IndentationError:"},
 		{"circular", "a = [1]\na.append(a)\na", "=[1,the same list again];"},
 		{"wide", "list(range(200))", "~98,99,…];"},
-		{"stderr", "import sys\nprint('e', file=sys.stderr)", "e\n=None;"},
+		// No value here: stdout and stderr are two pipes, so which comes first is luck
+		{"stderr", "import sys\nx = print('e', file=sys.stderr)", "e\n"},
 		{"exit", "import sys\nprint('a')\nsys.exit(0)", "a\n"},
 		{"emoji", "'é😀'", `="é😀";`},
 		{"pickle", "import pickle\nclass A: pass\ntype(pickle.loads(pickle.dumps(A()))).__name__", `="A";`},

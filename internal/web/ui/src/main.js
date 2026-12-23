@@ -61,6 +61,7 @@ function Bar({ pad }) {
     <button type="button" class="b kind" aria-haspopup="menu" disabled=${running} onClick=${(e) => kinds(e, pad)}><${Badge} kind=${pad.kind} />${kindOf(pad.kind)?.name}<${Icon} name="caret" /></button>
     ${project && html`<button type="button" class="where" title=${`${project.root}\nClick to copy`} onClick=${() => copy(project.root, 'Copied the path')}><${Icon} name="folder" /><span class="cut">${project.name}</span></button>`}
     ${project?.production && pad.kind === 'laravel' && html`<span class="pill bad" title="APP_ENV in its .env">production</span>`}
+    ${project?.flutter && pad.kind === 'dart' && html`<span class="pill" title="Code that uses package:flutter or dart:ui needs the Flutter engine, which a pad doesn’t have">without Flutter</span>`}
     <span class="sp"></span>
     ${program?.version && html`<span class="version cut" title=${program.path}>${program.name} ${program.version}</span>`}
   </div>`

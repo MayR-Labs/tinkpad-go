@@ -140,6 +140,7 @@ else:
     ${t&&O`<button type="button" class="where" title=${`${t.root}
 Click to copy`} onClick=${()=>Cn(t.root,`Copied the path`)}><${k} name="folder" /><span class="cut">${t.name}</span></button>`}
     ${t?.production&&e.kind===`laravel`&&O`<span class="pill bad" title="APP_ENV in its .env">production</span>`}
+    ${t?.flutter&&e.kind===`dart`&&O`<span class="pill" title="Code that uses package:flutter or dart:ui needs the Flutter engine, which a pad doesn’t have">without Flutter</span>`}
     <span class="sp"></span>
     ${n?.version&&O`<span class="version cut" title=${n.path}>${n.name} ${n.version}</span>`}
   </div>`}function TW({pad:e,program:t}){return O`<div class="missing" role="alert"><h2>${t.missing?`${t.name} isn’t installed`:`Tinkpad can’t run this`}</h2>

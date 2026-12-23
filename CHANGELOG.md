@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-23
+
+The first release.
+
+### Added
+
+- **Pads for JavaScript, PHP, Python and Dart**, run with the programs already installed. The value of the last line is shown, `await` works at the top level, and TypeScript runs with Node.js 22.13 or newer.
+- **Pads inside a project**: Laravel and Django with their models ready to use, and Node.js, PHP, Python and Dart with the project's own files and packages. The project is found from the folder `tinkpad` runs in.
+- **One Tinkpad in the background.** Running `tinkpad` again adds a pad to the tab that is open. `tinkpad stop` ends it, and so do `kill`, `close`, `quit` and `end`.
+- **Values** as a tree or a table, text with its terminal colours, and errors that point at the line in the pad.
+- **Database queries** of Laravel and Django pads, with their time and a note when one repeats.
+- **Stopping**: a button, a time limit and an output limit.
+- Pads that save themselves, can be renamed, reordered and reopened, and a history of the last 200 runs.
+- Install hints for a language that is missing, in the pad and in `tinkpad doctor`.
+- A warning before the first run in a Laravel project that is in production.
+- Light and dark modes, six colours, and the output beside or below the code.
