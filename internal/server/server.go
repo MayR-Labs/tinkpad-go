@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/MayR-Labs/tinkpad-go/internal/pads"
+	"github.com/MayR-Labs/tinkpad-go/internal/snippets"
 	"github.com/MayR-Labs/tinkpad-go/internal/web"
 )
 
@@ -287,10 +288,12 @@ func failure(err error) (status int, code string) {
 		return http.StatusBadRequest, "bad_request"
 	case errors.As(err, &tooBig):
 		return http.StatusRequestEntityTooLarge, "too_large"
-	case errors.Is(err, pads.ErrNotFound):
+	case errors.Is(err, pads.ErrNotFound), errors.Is(err, snippets.ErrNotFound):
 		return http.StatusNotFound, "not_found"
 	case errors.Is(err, pads.ErrBusy):
 		return http.StatusConflict, "busy"
+	case errors.Is(err, snippets.ErrExists):
+		return http.StatusConflict, "exists"
 	case errors.As(err, new(pads.LiveError)):
 		return http.StatusConflict, "live"
 	}

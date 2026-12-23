@@ -55,7 +55,7 @@ const nonce = document.querySelector('meta[name=csp-nonce]').content
 const keys = Prec.highest(keymap.of([
   { key: 'Mod-Enter', run: (v) => (closeCompletion(v), run(), true) },
   { key: 'Mod-.', run: () => (stop(), true) },
-  { key: 'Mod-s', run: () => (say('Pads save themselves'), true), preventDefault: true },
+  { key: 'Mod-s', run: () => (say('Pads save themselves. The bookmark keeps one as a snippet.'), true), preventDefault: true },
   { key: 'Mod-/', run: toggleComment },
 ]))
 

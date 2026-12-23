@@ -95,6 +95,19 @@ func (s *Server) routes() http.Handler {
 		},
 		"DELETE /api/projects/{id}": func(r *http.Request) (any, error) { return nil, s.pads.Forget(r.PathValue("id")) },
 
+		"GET /api/snippets": func(r *http.Request) (any, error) { return s.pads.Snippets(r.URL.Query().Get("project")) },
+		"POST /api/snippets": func(r *http.Request) (any, error) {
+			in, err := read[pads.ToSave](r)
+			if err != nil {
+				return nil, err
+			}
+			file, err := s.pads.SaveSnippet(in)
+			return map[string]string{"file": file}, err
+		},
+		"DELETE /api/snippets/{file}": func(r *http.Request) (any, error) {
+			return nil, s.pads.DeleteSnippet(r.URL.Query().Get("project"), r.PathValue("file"))
+		},
+
 		"GET /api/history":         func(*http.Request) (any, error) { return s.pads.History(), nil },
 		"GET /api/history/{id}":    func(r *http.Request) (any, error) { return s.pads.OutputOf(r.PathValue("id")) },
 		"DELETE /api/history":      func(*http.Request) (any, error) { return nil, s.pads.Unrecord("") },

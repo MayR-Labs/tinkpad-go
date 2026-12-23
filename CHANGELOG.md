@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
 - **Choose a version for a pad, a project or all pads.** Click the version above the code to see every one installed, from the `PATH` and from version managers such as nvm, Herd, pyenv and Homebrew. When a project asks for a version you have, one button uses it.
 - **Warnings in every kind of project**, not only Laravel. A project whose settings say production, or whose database is on another computer, is marked, and Tinkpad asks before the first run. It looks again at every run, so a changed `.env` is noticed.
 - **The history keeps the output** and the language's version. Open an entry to see what it gave. The same code with another output gets an entry of its own, so two runs can be compared. A switch in Settings turns it off.
+- **Snippets.** Save a pad in the project, as a file in `.tinkpad/` that git can share with your team, or only for you. `Alt+S` lists them.
 
 ## [0.3.0] - 2026-12-23
 

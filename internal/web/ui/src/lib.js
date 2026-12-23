@@ -33,6 +33,7 @@ export async function copyText(text) {
 }
 
 const P = {
+  mark: 'M6 4h12v16l-6-4-6 4z', marks: 'M8 7h11v14l-5.5-3.5L8 21zM5 17V3h11',
   play: 'M7 5l11 7-11 7z', stop: 'M7 7h10v10H7z', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', caret: 'M7 10l5 5 5-5', next: 'M10 6l6 6-6 6',
   hist: 'M4 12a8 8 0 1 0 3-6.2L4 8M4 4v4h4M12 8v4l3 2', gear: 'M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4', copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', folder: 'M3 6h6l2 2h10v11H3z', alert: 'M12 4l9 16H3zM12 10v4M12 17h.01', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',

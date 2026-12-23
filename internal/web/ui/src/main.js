@@ -18,6 +18,7 @@ function Tab({ pad }) {
   const items = () => [
     { icon: 'pen', label: 'Rename', run: () => setNaming(true) },
     { icon: 'copy', label: 'Duplicate', run: () => newPad(pad.kind, pad.project || '', code[pad.id] || '', { program: pad.program }) },
+    pad.kind && { icon: 'mark', label: 'Save as a snippet', run: () => open('save', { pad }) },
     '-',
     { icon: 'x', label: 'Close', run: () => closePad(pad.id) },
     S.pads.length > 1 && { icon: 'x', label: 'Close the others', run: async () => { show(pad.id); for (const p of S.pads.filter((p) => p !== pad)) await closePad(p.id) } },
@@ -37,6 +38,7 @@ const Top = () => html`<header class="top">
   <div class="logo" title=${`Tinkpad ${S.version}`}><${Mark} /></div>
   <div class="tabs" role="tablist" aria-label="Pads" onDragOver=${(e) => e.dataTransfer.types.includes('text/tinkpad') && e.preventDefault()} onDrop=${(e) => { const id = e.dataTransfer.getData('text/tinkpad'); if (id && !e.defaultPrevented) move(id, null) }}>${S.pads.map((p) => html`<${Tab} key=${p.id} pad=${p} />`)}
     <button type="button" class="b s q only add" aria-label="New pad" title=${`New pad (${alt}N)`} onClick=${() => newPad()}><${Icon} name="plus" /></button></div>
+  <button type="button" class="b s q only" aria-label="Snippets" title=${`Snippets (${alt}S)`} onClick=${() => open('snippets')}><${Icon} name="marks" /></button>
   <button type="button" class="b s q only" aria-label="History" title=${`History (${alt}H)`} onClick=${() => open('history')}><${Icon} name="hist" /></button>
   <button type="button" class="b s q only" aria-label="Settings" title="Settings" onClick=${() => open('settings')}><${Icon} name="gear" /></button>
 </header>`
@@ -66,6 +68,7 @@ function Bar({ pad }) {
     ${program?.note && html`<span class="pill warn asks" title=${program.note}><span class="cut">${program.note}</span></span>`}
     ${program?.note && program.wanted && html`<button type="button" class="b s" title=${`${program.wanted.path}\nFor every ${program.name} pad of ${project.name}`} disabled=${running} onClick=${() => choose(pad.id, 'project', program.wanted.path)}>Use ${program.wanted.version}</button>`}
     ${program?.version && html`<button type="button" class="version" title=${`${program.path}\nClick to choose another version`} disabled=${running} onClick=${() => open('versions', { pad })}><span class="cut">${program.name} ${program.version}</span><${Icon} name="caret" /></button>`}
+    <button type="button" class="b s q only" aria-label="Save as a snippet" title="Save as a snippet" onClick=${() => open('save', { pad })}><${Icon} name="mark" /></button>
   </div>`
 }
 
@@ -134,7 +137,7 @@ addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === '.' && !S.over) { e.preventDefault(); return void stop() }
   if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
   const n = e.code.match(/^Digit([1-9])$/)
-  const go = n ? () => S.pads[n[1] - 1] && show(S.pads[n[1] - 1].id) : { KeyN: () => newPad(), KeyW: () => S.at && closePad(S.at), KeyH: () => (S.over?.kind === 'history' ? shut() : open('history')), KeyR: () => reopen() }[e.code]
+  const go = n ? () => S.pads[n[1] - 1] && show(S.pads[n[1] - 1].id) : { KeyN: () => newPad(), KeyW: () => S.at && closePad(S.at), KeyS: () => (S.over?.kind === 'snippets' ? shut() : open('snippets')), KeyH: () => (S.over?.kind === 'history' ? shut() : open('history')), KeyR: () => reopen() }[e.code]
   if (go) { e.preventDefault(); go() }
 }, true)
 addEventListener('hashchange', () => location.hash.startsWith('#code=') && location.reload()) // a new link in an old tab

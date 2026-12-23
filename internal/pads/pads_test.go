@@ -335,6 +335,35 @@ func TestLiveProjectsAsk(t *testing.T) {
 	}
 }
 
+func TestSnippets(t *testing.T) {
+	root, home := folder(t, "package.json"), t.TempDir()
+	p := load(t, home)
+	defer p.Close()
+	o, _ := p.Open(Request{Dir: root})
+	id := p.pad(o.Pad).Project
+	if file, err := p.SaveSnippet(ToSave{Project: id, Name: "shared", Kind: "node", Code: "1"}); err != nil || file != "shared.js" {
+		t.Errorf("%s %v", file, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".tinkpad", "shared.js")); err != nil {
+		t.Error(err)
+	}
+	if _, err := p.SaveSnippet(ToSave{Name: "own", Kind: "node", Code: "2"}); err != nil {
+		t.Error(err)
+	}
+	if s, err := p.Snippets(id); err != nil || len(s.Mine) != 1 || len(s.Project) != 1 || s.Mine[0].Code != "2" {
+		t.Errorf("%+v %v", s, err)
+	}
+	if s, err := p.Snippets(""); err != nil || len(s.Mine) != 1 || len(s.Project) != 0 {
+		t.Errorf("%+v %v", s, err)
+	}
+	if _, err := p.Snippets("nope"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("%v", err)
+	}
+	if err := p.DeleteSnippet("", "own.js"); err != nil {
+		t.Error(err)
+	}
+}
+
 // A page that stops reading must not hold the others up
 func TestSlowPageIsLetGo(t *testing.T) {
 	p := load(t, t.TempDir())

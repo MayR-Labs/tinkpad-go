@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { html, cx, Icon, Badge, mod, alt, day, clock, took } from './lib.js'
 import { api, del, post, put } from './api.js'
-import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say, tilde } from './state.js'
+import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say, tilde, code } from './state.js'
 import { replace } from './editor.js'
 import { Earlier } from './output.js'
 
@@ -78,7 +78,7 @@ function Settings() {
     <${Row} label="Keep output in the history" note="Up to 256 KB of each run, on this computer"><button type="button" class=${cx('switch', s.keepOutput && 'on')} role="switch" aria-checked=${s.keepOutput} aria-label="Keep output in the history" onClick=${() => (s.keepOutput ? open('confirm', { title: 'Stop keeping output?', text: 'What earlier runs gave is deleted from the history. Their code stays.', yes: 'Delete it', danger: true, run: () => set({ keepOutput: false }) }) : set({ keepOutput: true }))}></button><//>
     <h3>Programs</h3><p class="muted small">Tinkpad finds these by itself. To use another version in every pad, write its whole path. A pad or a project can have its own: click the version above the code.</p>
     ${programs.map((p) => html`<${Program} key=${p.lang} p=${p} />`)}
-    <h3>Keys</h3><dl class="keys">${[[mod + 'Enter', 'Run'], [mod + '.', 'Stop'], [mod + '/', 'Comment'], [mod + 'F', 'Find in the code'], [alt + 'N', 'New pad'], [alt + 'W', 'Close the pad'], [alt + 'R', 'Reopen the last one closed'], [alt + '1 to 9', 'Go to a pad'], [alt + 'H', 'History']].map(([k, l]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${l}</dd></div>`)}</dl>
+    <h3>Keys</h3><dl class="keys">${[[mod + 'Enter', 'Run'], [mod + '.', 'Stop'], [mod + '/', 'Comment'], [mod + 'F', 'Find in the code'], [alt + 'N', 'New pad'], [alt + 'W', 'Close the pad'], [alt + 'R', 'Reopen the last one closed'], [alt + '1 to 9', 'Go to a pad'], [alt + 'H', 'History'], [alt + 'S', 'Snippets']].map(([k, l]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${l}</dd></div>`)}</dl>
   <//>`
 }
 
@@ -121,11 +121,74 @@ function History() {
   <//>`
 }
 
+// ---------- snippets ----------
+
+const folderOf = { laravel: '.laravel.php', django: '.django.py', javascript: '.js', node: '.js', php: '.php', python: '.py', dart: '.dart', go: '.go' }
+
+function Save({ pad }) {
+  const project = projectOf(pad)
+  const [name, setName] = useState(pad.title || ''), [own, setOwn] = useState(!project), [there, setThere] = useState(false), [wrong, setWrong] = useState('')
+  const save = async (e) => {
+    e.preventDefault()
+    setWrong('')
+    try {
+      await post('/snippets', { project: own ? '' : project.id, name, kind: pad.kind, code: code[pad.id] || '', replace: there })
+      shut()
+      say(own ? 'Saved for you' : `Saved in ${project.name}`)
+    } catch (e) {
+      if (e.code === 'exists') return setThere(true)
+      e.status === 422 ? setWrong(e.message[0].toUpperCase() + e.message.slice(1)) : fail(e)
+    }
+  }
+  const change = (f) => (v) => { f(v); setThere(false) }
+  return html`<form onSubmit=${save}><${Dialog} title="Save as a snippet" foot=${html`<button type="button" class="b" onClick=${shut}>Cancel</button><button class=${cx('b p', there && 'bad')} disabled=${!name.trim()}>${there ? 'Replace it' : 'Save'}</button>`}>
+    <label class="field"><strong>Name</strong><input class="in" data-focus maxlength="80" placeholder="Top customers" value=${name} onInput=${(e) => change(setName)(e.target.value)} /></label>
+    ${project && html`<div class="field"><strong>Where</strong><${Seg} label="Where" value=${own} options=${[[false, `In ${project.name}`], [true, 'Only for me']]} onChange=${change(setOwn)} /></div>`}
+    <p class="muted small wrap">${own ? 'It is kept in Tinkpad’s folder, for every project.' : html`It is a file in the project, so git can share it: <code>.tinkpad/${name.trim() || 'name'}${folderOf[pad.kind]}</code>`}</p>
+    ${there && html`<div class="note warn"><${Icon} name="alert" /><span>There is a snippet with this name already.</span></div>`}
+    ${wrong && html`<p class="bad" role="alert">${wrong}.</p>`}
+  <//></form>`
+}
+
+function Snippets() {
+  const pad = padOf(), project = projectOf(pad)
+  const [all, setAll] = useState(null), [q, setQ] = useState(''), [at, setAt] = useState(null)
+  const load = () => api(`/snippets?project=${project?.id || ''}`).then(setAll, fail)
+  useEffect(() => { load() }, [])
+  const found = (list) => list.filter((s) => !q || (s.name + ' ' + s.code).toLowerCase().includes(q.toLowerCase()))
+  // Where a snippet can run: in this project if it has pads of its kind
+  const place = (s) => {
+    const kinds = project?.kinds || [], kind = s.kind === 'javascript' && kinds.includes('node') ? 'node' : s.kind
+    if (kinds.includes(kind)) return [kind, project.id]
+    return [{ laravel: 'php', django: 'python' }[kind] || kind, '']
+  }
+  const add = (s) => {
+    const [kind, id] = place(s)
+    shut()
+    newPad(kind, id, s.code, { title: s.name })
+    if (kind !== s.kind && kind !== 'node') say(`It was saved in a ${kindOf(s.kind)?.name} project. Open it from one to use its models.`)
+  }
+  const here = (s) => { shut(); setTimeout(() => replace(s.code)); say('Undo brings your code back') }
+  const fits = (s) => { const [kind, id] = place(s); return pad?.kind === kind && (pad.project || '') === id }
+  const remove = (s, id) => open('confirm', { title: `Delete ${s.name}?`, text: id ? `The file .tinkpad/${s.file} is deleted from ${project.name}.` : 'It is deleted for good.', yes: 'Delete it', danger: true, run: act(async () => { await del(`/snippets/${encodeURIComponent(s.file)}?project=${id}`); open('snippets') }) })
+  const Group = ({ title, list, id, empty }) => html`<h3>${title}</h3>${!list.length && html`<p class="muted small">${q ? 'Nothing matches.' : empty}</p>`}
+    ${list.map((s) => { const key = id + '/' + s.file, on = at === key; return html`<div key=${key} class=${cx('past', on && 'on')}><button type="button" class="main" aria-expanded=${on} onClick=${() => setAt(on ? null : key)}><${Badge} kind=${s.kind} /><span class="grow"><strong>${s.name}</strong><pre>${on ? s.code : s.code.trim().split('\n').slice(0, 2).join('\n')}</pre></span></button>
+      <div class="foot"><span class="sp"></span>${fits(s) && html`<button type="button" class="tiny" onClick=${() => here(s)}>Use here</button>`}<button type="button" class="tiny" onClick=${() => add(s)}>New pad</button><button type="button" class="tiny" aria-label=${`Delete ${s.name}`} title="Delete" onClick=${() => remove(s, id)}><${Icon} name="trash" /></button></div></div>` })}`
+  return html`<${Dialog} drawer title="Snippets" foot=${pad?.kind && html`<span class="faint small">Opening one doesn’t run it</span><span class="sp"></span><button type="button" class="b s" onClick=${() => open('save', { pad })}><${Icon} name="mark" />Save this pad</button>`}>
+    <div class="find"><${Icon} name="search" /><input class="in" data-focus aria-label="Search the snippets" placeholder="Search" value=${q} onInput=${(e) => setQ(e.target.value)} /></div>
+    ${all?.problem && html`<div class="note warn"><${Icon} name="alert" /><span class="wrap">The project’s snippets can’t be read: ${all.problem}</span></div>`}
+    ${all && project && html`<${Group} title=${`In ${project.name}`} list=${found(all.project)} id=${project.id} empty="None yet. Those you save here are files in .tinkpad, which git can share." />`}
+    ${all && html`<${Group} title="Only yours" list=${found(all.mine)} id="" empty="None yet. Save a pad you want to have again." />`}
+  <//>`
+}
+
 export const Over = () => {
   const o = S.over
   if (!o) return null
   if (o.kind === 'confirm') return html`<${Confirm} key="confirm" ...${o} />`
   if (o.kind === 'versions') return html`<${Versions} key="versions" pad=${o.pad} />`
+  if (o.kind === 'save') return html`<${Save} key="save" pad=${o.pad} />`
+  if (o.kind === 'snippets') return html`<${Snippets} key="snippets" />`
   return o.kind === 'settings' ? html`<${Settings} key="settings" />` : html`<${History} key="history" />`
 }
 
