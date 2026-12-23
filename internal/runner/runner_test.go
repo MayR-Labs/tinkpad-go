@@ -157,6 +157,11 @@ func samples(t *testing.T, kind, root string, all []sample) {
 				return
 			}
 			t.Errorf("%s\ngot  %q\nwant %q\nend  %+v", s.code, got, s.want, r.end)
+			for _, e := range r.events {
+				if e.T == "error" { // with the paths as the language gave them
+					t.Logf("%s", e.Data)
+				}
+			}
 		})
 	}
 }

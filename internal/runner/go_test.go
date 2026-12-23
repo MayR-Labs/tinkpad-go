@@ -1,13 +1,14 @@
 package runner
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 // These don't need Go to be installed
 func TestGoText(t *testing.T) {
-	marks := strings.NewReplacer("/*line pad.go:", "<", "*/", ">")
+	marks := strings.NewReplacer("/*line "+goPad+":", "<", "*/", ">")
 	for name, c := range map[string]struct{ code, want string }{
 		"kept apart":           {"a := 1\ntype T int\nfunc f() {}\na", "type T int|func f() {}|func main() {|a := 1; _ = a|tinkpadShow(a)|}"},
 		"var a function uses":  {"var a, b = 1, 2\nfunc f() int { return a }\nf()", "var a, b = 1, 2|func f() int { return a }|func main() {|tinkpadShow(f())|}"},
@@ -44,6 +45,28 @@ func TestGoStandardNames(t *testing.T) {
 	for p, want := range map[string]bool{"math/rand/v2": true, "crypto/rand": true, "fmt": true, "shop/fmt": false, "github.com/x/json": false} {
 		if goIsStd(p) != want {
 			t.Errorf("%s: %v", p, !want)
+		}
+	}
+}
+
+// Versions of Go differ in the folder they put before the pad's name
+func TestGoFrame(t *testing.T) {
+	root, dir := filepath.Join(t.TempDir(), "shop"), t.TempDir()
+	g := &goFixer{dir: dir, root: root, last: 9}
+	for file, pad := range map[string]bool{
+		"tinkpad_pad/pad.go":                               true,
+		"./tinkpad_pad/pad.go":                             true,
+		"tinkpad_pad/tinkpad_pad/pad.go":                   true,
+		filepath.Join(root, "tinkpad_pad", "pad.go"):       true,
+		filepath.Join(dir, "tinkpad_pad", "pad.go"):        true,
+		filepath.Join(dir, "pad.go"):                       true,
+		"/somewhere/else/tinkpad_pad/pad.go":               true,
+		"pad.go":                                           false, // the project's own
+		"internal/pad.go":                                  false,
+		filepath.Join(root, "internal", "cart", "cart.go"): false,
+	} {
+		if f := g.frame(file, 3, 1, ""); f["pad"] != pad || f["line"] != 3 {
+			t.Errorf("%s: %v", file, f)
 		}
 	}
 }

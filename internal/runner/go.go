@@ -33,6 +33,11 @@ import (
 // goPackage is the folder the pad seems to be in
 const goPackage = "tinkpad_pad"
 
+// goPad is what line comments call the pad. Which folder Go puts before it
+// depends on Go's version, on the overlay and on the system, so a pad is known
+// by this end and not by its whole path.
+const goPad = goPackage + "/pad.go"
+
 // goStd are the packages of the standard library, by the names code uses. A
 // pad gets those it uses without importing them. Where two share a name, the
 // first is meant.
@@ -163,7 +168,7 @@ func goText(code string, show bool) (text string, shows bool) {
 	of := func(p goPiece) string { return code[p.from:p.to] }
 	marked := func(p goPiece) string {
 		line := strings.LastIndexByte(code[:p.from], '\n') + 1
-		return fmt.Sprintf("/*line pad.go:%d:%d*/%s", strings.Count(code[:p.from], "\n")+1, p.from-line+1, of(p))
+		return fmt.Sprintf("/*line "+goPad+":%d:%d*/%s", strings.Count(code[:p.from], "\n")+1, p.from-line+1, of(p))
 	}
 
 	// What the functions use, and what the pad's variables are called
@@ -487,7 +492,7 @@ func (g *goFixer) frame(file string, line, col int, fn string) map[string]any {
 		full = filepath.Join(cmp.Or(g.root, g.dir), full)
 	}
 	f := map[string]any{"file": full, "line": line, "fn": fn, "pad": false}
-	if full == filepath.Join(g.dir, "pad.go") || (g.root != "" && full == filepath.Join(g.root, goPackage, "pad.go")) {
+	if strings.HasSuffix(filepath.ToSlash(full), "/"+goPad) || full == filepath.Join(g.dir, "pad.go") {
 		f["file"], f["line"], f["pad"] = "pad.go", max(1, min(line, g.last)), true
 	}
 	if col > 0 {
