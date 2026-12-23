@@ -186,7 +186,7 @@ func TestWrongUse(t *testing.T) {
 func TestDoctor(t *testing.T) {
 	t.Parallel()
 	out := one(t).run(t.TempDir(), "doctor")
-	for _, name := range []string{"Node.js", "PHP", "Python", "Dart"} {
+	for _, name := range []string{"Node.js", "PHP", "Python", "Dart", "Go"} {
 		if !strings.Contains(out, name) {
 			t.Errorf("%s is missing: %s", name, out)
 		}

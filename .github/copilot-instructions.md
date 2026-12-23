@@ -37,7 +37,10 @@ tinkpad-go/
 through marked lines in the output: a record separator, `TP`, a random mark and
 one JSON object. `collector.go` splits those from what the pad printed. Dart
 has no way to run loose statements, so `dart.go` turns a pad into a program and
-maps its lines back.
+maps its lines back. `go.go` does the same for Go with line comments the
+compiler follows, builds it (laid over the project with `-overlay`), and then
+runs it. The helper it is built with is `scripts/tinkpad.go.txt`, which isn't
+named `.go` so that this module doesn't compile it.
 
 ## Rules
 
@@ -52,7 +55,8 @@ maps its lines back.
   from `daemon.json` may be stale until the lock is seen held.
 - A stop ends the whole process tree: a process group on Unix, `taskkill /T` on Windows.
 - The scripts run on the oldest versions in `lang.go`: Node.js 16, PHP 7.4,
-  Python 3.8 and Dart 3.0. No newer syntax.
+  Python 3.8, Dart 3.0 and Go 1.21. No newer syntax. The Go helper keeps to
+  Go 1.16, which a project's `go.mod` may ask for.
 - The pad's names are its own. A script may not leave names behind that the pad
   could trip over.
 - Tests never touch the user's folder: use `t.TempDir()` and `TINKPAD_HOME`.
@@ -80,7 +84,7 @@ The CSP forbids inline styles in HTML strings; set `style` through Preact.
 
 - `gofmt`, `go vet`, idiomatic Go; wrap errors with `fmt.Errorf("context: %w", err)`.
 - Tests: `go test -race ./...`. Languages that aren't installed are skipped,
-  unless `TINKPAD_TEST_LANGS=node,php,python,dart` names them.
+  unless `TINKPAD_TEST_LANGS=node,php,python,dart,go` names them.
   `TINKPAD_TEST_LARAVEL` and `TINKPAD_TEST_DJANGO` name real projects, and
-  `TINKPAD_TEST_NODE` (or `_PHP`, `_PYTHON`, `_DART`) another program.
+  `TINKPAD_TEST_NODE` (or `_PHP`, `_PYTHON`, `_DART`, `_GO`) another program.
 - Update README.md, docs/ and CHANGELOG.md with user-visible changes.

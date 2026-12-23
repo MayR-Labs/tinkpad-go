@@ -92,7 +92,7 @@ func Start(spec Spec, emit func(Event)) (*Run, error) {
 	nonce := make([]byte, 12)
 	_, _ = rand.Read(nonce)
 	mark := hex.EncodeToString(nonce)
-	args, fix, err := prepare(spec, dir, mark)
+	job, err := prepare(spec, dir, mark)
 	if err != nil {
 		os.RemoveAll(dir)
 		return nil, err
@@ -103,51 +103,60 @@ func Start(spec Spec, emit func(Event)) (*Run, error) {
 	if limit == 0 {
 		limit = MaxOutput
 	}
-	out := newCollector(mark, limit, emit, fix, func() { cancel(errOutput) })
+	out := newCollector(mark, limit, emit, job.fix, func() { cancel(errOutput) })
 
-	c := exec.Command(spec.Program.Path, args...)
+	c := exec.Command(job.path, job.args...)
 	c.Dir = spec.Root
 	if c.Dir == "" {
 		c.Dir = spec.Dir
 	}
-	c.Env = runEnv(spec.Env)
+	c.Env = job.env
 	c.Stdout, c.Stderr = out.stream("stdout"), out.stream("stderr")
 	c.WaitDelay = 2 * time.Second // for something it left behind that still holds the output open
-	group(c)
-	began := time.Now()
-	if err := c.Start(); err != nil {
-		cancel(nil)
-		os.RemoveAll(dir)
-		return nil, fmt.Errorf("can't start %s: %w", spec.Program.Path, err)
+
+	var began time.Time
+	begin := func() (wait func() error, err error) {
+		began = time.Now()
+		wait, err = follow(ctx, c)
+		if err == nil && spec.Timeout > 0 {
+			t := time.AfterFunc(spec.Timeout, func() { cancel(errTimeout) })
+			context.AfterFunc(ctx, func() { t.Stop() })
+		}
+		return wait, err
+	}
+	var wait func() error
+	if job.build == nil {
+		if wait, err = begin(); err != nil {
+			cancel(nil)
+			os.RemoveAll(dir)
+			return nil, err
+		}
 	}
 
 	r := &Run{cancel: cancel, done: make(chan struct{})}
-	if spec.Timeout > 0 {
-		t := time.AfterFunc(spec.Timeout, func() { cancel(errTimeout) })
-		context.AfterFunc(ctx, func() { t.Stop() })
-	}
-	ended := make(chan struct{})
-	var killing sync.WaitGroup
-	killing.Go(func() {
-		select {
-		case <-ended:
-		case <-ctx.Done():
-			kill(c, ended)
-		}
-	})
 	go func() {
 		defer close(r.done)
-		err := c.Wait()
-		close(ended)
-		killing.Wait()
+		end := Event{T: "end", Reason: "done"}
+		var err error
+		if job.build != nil { // its time isn't the pad's: the first build of a package can be long
+			began = time.Now()
+			if !job.build(ctx, emit) {
+				end.Code = 1
+			} else if wait, err = begin(); err != nil {
+				emit(Event{T: "out", Stream: "stderr", Text: err.Error() + "\n"})
+				end.Code = 1
+			}
+		}
+		if wait != nil {
+			err = wait()
+			if c.ProcessState != nil {
+				end.Code = c.ProcessState.ExitCode()
+			}
+		}
 		why := context.Cause(ctx)
 		cancel(nil)
-		sweep(c) // whatever it started and left running
-		out.close()
-		end := Event{T: "end", Millis: max(1, time.Since(began).Milliseconds()), Reason: "done"}
-		if c.ProcessState != nil {
-			end.Code = c.ProcessState.ExitCode()
-		}
+		out.close(end.Code)
+		end.Millis = max(1, time.Since(began).Milliseconds())
 		switch {
 		case errors.Is(why, errStopped), errors.Is(why, errTimeout), errors.Is(why, errOutput):
 			end.Reason = why.Error()
@@ -161,6 +170,31 @@ func Start(spec Spec, emit func(Event)) (*Run, error) {
 	return r, nil
 }
 
+// follow starts a program that ends when ctx does. wait returns once it and
+// what it started are gone.
+func follow(ctx context.Context, c *exec.Cmd) (wait func() error, err error) {
+	group(c)
+	if err := c.Start(); err != nil {
+		return nil, fmt.Errorf("can't start %s: %w", c.Path, err)
+	}
+	ended := make(chan struct{})
+	var killing sync.WaitGroup
+	killing.Go(func() {
+		select {
+		case <-ended:
+		case <-ctx.Done():
+			kill(c, ended)
+		}
+	})
+	return func() error {
+		err := c.Wait()
+		close(ended)
+		killing.Wait()
+		sweep(c) // whatever it started and left running
+		return err
+	}, nil
+}
+
 func runEnv(environ []string) []string {
 	pairs := []string{"PYTHONIOENCODING", "utf-8", "PYTHONUNBUFFERED", "1"}
 	if env.Get(environ, "NO_COLOR") == "" {
@@ -169,59 +203,61 @@ func runEnv(environ []string) []string {
 	return env.With(environ, pairs...)
 }
 
+// job is how to run a pad
+type job struct {
+	path  string
+	args  []string
+	env   []string
+	fix   fixer
+	build func(ctx context.Context, emit func(Event)) bool // what comes first, if anything
+}
+
 // prepare writes the files of a run and says how to start it
-func prepare(spec Spec, dir, mark string) (args []string, fix fixer, err error) {
+func prepare(spec Spec, dir, mark string) (job, error) {
+	j := job{path: spec.Program.Path, env: runEnv(spec.Env)}
 	put := func(name, text string) error {
 		return os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600)
 	}
-	script := func(name string) (string, error) {
-		b, err := scripts.ReadFile("scripts/" + name)
+	if spec.Kind.Lang == "go" {
+		b, err := newGoBuild(spec, dir, mark)
 		if err != nil {
-			return "", err
+			return j, err
 		}
-		return filepath.Join(dir, name), put(name, string(b))
+		j.path, j.env, j.fix, j.build = b.program(), b.environ, b.fix, b.run
+		return j, nil
 	}
+	files := map[string][]string{"node": {"run.cjs"}, "php": {"run.php", "dump.php"}, "python": {"run.py"}, "dart": {"run.dart", "tinkpad.dart"}}[spec.Kind.Lang]
+	if files == nil {
+		return j, fmt.Errorf("Tinkpad doesn't know how to run %s on %s", spec.Kind.Name, runtime.GOOS)
+	}
+	for _, name := range files {
+		b, err := scripts.ReadFile("scripts/" + name)
+		if err == nil {
+			err = put(name, string(b))
+		}
+		if err != nil {
+			return j, err
+		}
+	}
+	run := filepath.Join(dir, files[0])
 	switch spec.Kind.Lang {
 	case "node":
-		run, err := script("run.cjs")
-		if err != nil {
-			return nil, nil, err
-		}
-		return []string{run, filepath.Join(dir, "pad.js"), mark, spec.Root}, nil, put("pad.js", spec.Code)
+		j.args = []string{run, filepath.Join(dir, "pad.js"), mark, spec.Root}
+		return j, put("pad.js", spec.Code)
 	case "php":
-		run, err := script("run.php")
-		if err != nil {
-			return nil, nil, err
-		}
-		if _, err := script("dump.php"); err != nil {
-			return nil, nil, err
-		}
-		return []string{run, filepath.Join(dir, "pad.php"), mark, spec.Root, spec.Kind.ID}, nil, put("pad.php", spec.Code)
+		j.args = []string{run, filepath.Join(dir, "pad.php"), mark, spec.Root, spec.Kind.ID}
+		return j, put("pad.php", spec.Code)
 	case "python":
-		run, err := script("run.py")
-		if err != nil {
-			return nil, nil, err
-		}
-		return []string{run, filepath.Join(dir, "pad.py"), mark, spec.Root, spec.Kind.ID}, nil, put("pad.py", spec.Code)
-	case "dart":
-		run, err := script("run.dart")
-		if err != nil {
-			return nil, nil, err
-		}
-		if _, err := script("tinkpad.dart"); err != nil {
-			return nil, nil, err
-		}
-		pad := dartPad(spec.Code, spec.Root)
-		if err := put("pad.dart", pad.text); err != nil {
-			return nil, nil, err
-		}
-		if spec.Root != "" {
-			config := filepath.Join(spec.Root, ".dart_tool", "package_config.json")
-			if _, err := os.Stat(config); err == nil {
-				args = append(args, "--packages="+config)
-			}
-		}
-		return append(args, run, mark), &dartFixer{lines: pad.lines}, nil
+		j.args = []string{run, filepath.Join(dir, "pad.py"), mark, spec.Root, spec.Kind.ID}
+		return j, put("pad.py", spec.Code)
 	}
-	return nil, nil, fmt.Errorf("Tinkpad doesn't know how to run %s on %s", spec.Kind.Name, runtime.GOOS)
+	pad := dartPad(spec.Code, spec.Root)
+	if spec.Root != "" {
+		config := filepath.Join(spec.Root, ".dart_tool", "package_config.json")
+		if _, err := os.Stat(config); err == nil {
+			j.args = append(j.args, "--packages="+config)
+		}
+	}
+	j.args, j.fix = append(j.args, run, mark), &dartFixer{lines: pad.lines}
+	return j, put("pad.dart", pad.text)
 }

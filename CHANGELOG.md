@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Go pads**, alone or inside a Go project. No `package`, `main()` or imports of the standard library are needed, and in a project the `internal` packages can be imported too. Nothing is written to the project.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

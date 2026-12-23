@@ -3,6 +3,7 @@
 package lang
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -34,6 +35,7 @@ var Kinds = []Kind{
 	{ID: "php", Name: "PHP", Lang: "php"},
 	{ID: "python", Name: "Python", Lang: "python"},
 	{ID: "dart", Name: "Dart", Lang: "dart"},
+	{ID: "go", Name: "Go", Lang: "go"},
 	{ID: "laravel", Name: "Laravel", Lang: "php", Project: true},
 	{ID: "django", Name: "Django", Lang: "python", Project: true},
 	{ID: "node", Name: "Node.js", Lang: "node", Project: true},
@@ -49,7 +51,7 @@ func KindOf(id string) (Kind, bool) {
 	return Kind{}, false
 }
 
-var aliases = map[string]string{"js": "javascript", "nodejs": "node", "py": "python", "python3": "python"}
+var aliases = map[string]string{"js": "javascript", "nodejs": "node", "py": "python", "python3": "python", "golang": "go"}
 
 // Parse reads what a person typed
 func Parse(s string) (Kind, bool) {
@@ -72,6 +74,7 @@ type Lang struct {
 	Name     string
 	URL      string // where to download it by hand
 	programs []string
+	ask      string // how to ask for the version; --version if empty
 	version  *regexp.Regexp
 	min      [2]int
 	hints    map[string]string // package manager -> what to install
@@ -87,6 +90,8 @@ var Langs = []Lang{
 		hints: map[string]string{"brew": "python", "apt": "python3", "dnf": "python3", "pacman": "python", "zypper": "python3", "apk": "python3", "winget": "Python.Python.3.14", "scoop": "python"}},
 	{ID: "dart", Name: "Dart", URL: "https://dart.dev/get-dart", programs: []string{"dart"}, version: regexp.MustCompile(`version: (\d+\.\d+\.\d+)`), min: [2]int{3, 0},
 		hints: map[string]string{"brew": "dart-lang/dart/dart", "pacman": "dart", "winget": "Google.DartSDK", "scoop": "dart"}},
+	{ID: "go", Name: "Go", URL: "https://go.dev/dl/", programs: []string{"go"}, ask: "version", version: regexp.MustCompile(`\bgo(\d+\.\d+(?:\.\d+)?)`), min: [2]int{1, 21},
+		hints: map[string]string{"brew": "go", "apt": "golang-go", "dnf": "golang", "pacman": "go", "zypper": "go", "apk": "go", "winget": "GoLang.Go", "scoop": "go"}},
 }
 
 // Of finds a language by its id
@@ -222,9 +227,8 @@ func (l *Lang) check(environ []string, path string) (Program, error) {
 	if !ok || st.Size() < 64<<10 { // a small file may be a script that picks a version each time
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		arg := "--version"
-		c := exec.CommandContext(ctx, path, arg)
-		c.Env = environ
+		c := exec.CommandContext(ctx, path, cmp.Or(l.ask, "--version"))
+		c.Env = env.With(environ, "GOTOOLCHAIN", "local", "GOROOT", "") // go's own version, not one it would fetch
 		c.WaitDelay = time.Second
 		Quiet(c)
 		out, _ := c.CombinedOutput()

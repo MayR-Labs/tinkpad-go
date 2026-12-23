@@ -72,6 +72,7 @@ func At(root string) *Project {
 	add("laravel", laravel)
 	add("django", django)
 	add("dart", has("pubspec.yaml"))
+	add("go", has("go.mod"))
 	add("php", laravel || has("composer.json"))
 	add("python", django || has("pyproject.toml", "requirements.txt", "setup.py", "setup.cfg", "Pipfile", ".venv/pyvenv.cfg", "venv/pyvenv.cfg"))
 	add("node", isNode(root))

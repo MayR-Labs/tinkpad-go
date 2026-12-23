@@ -1,0 +1,233 @@
+package main
+
+// What a Tinkpad pad shows its last value with. It is compiled into the pad's
+// own package, so its names all begin with tinkpad, and it keeps to what Go
+// knew in version 1.16, because a project's go.mod may ask for that.
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"reflect"
+	"sort"
+	"strconv"
+	"unicode"
+	"unicode/utf8"
+	"unsafe"
+)
+
+var tinkpadMark = func() string {
+	m := os.Getenv("TINKPAD_MARK")
+	os.Unsetenv("TINKPAD_MARK")
+	return m
+}()
+
+const tinkpadDeep, tinkpadWide, tinkpadLong = 6, 100, 20000
+
+var tinkpadLeft int
+
+type tinkpadMap map[string]interface{}
+
+func tinkpadSend(report tinkpadMap) {
+	b, err := json.Marshal(report)
+	if err == nil {
+		os.Stdout.WriteString("\x1eTP" + tinkpadMark + string(b) + "\n")
+	}
+}
+
+// tinkpadShow gets everything the last line gives. An error at the end is
+// left out when it is nil, and shown as a warning when it isn't.
+func tinkpadShow(all ...interface{}) {
+	if n := len(all); n > 1 {
+		if err, ok := all[n-1].(error); ok && err != nil {
+			tinkpadSend(tinkpadMap{"t": "error", "mild": true, "type": fmt.Sprintf("%T", err), "message": err.Error(), "trace": []int{}})
+			zero := true
+			for _, v := range all[:n-1] {
+				zero = zero && (v == nil || reflect.ValueOf(v).IsZero())
+			}
+			if zero {
+				return
+			}
+			all = all[:n-1]
+		} else if all[n-1] == nil {
+			all = all[:n-1]
+		}
+	}
+	for _, v := range all {
+		tinkpadLeft = 5000
+		tinkpadSend(tinkpadMap{"t": "value", "value": tinkpadNode(reflect.ValueOf(v), 0, nil)})
+	}
+}
+
+func tinkpadText(kind, s, class string) tinkpadMap {
+	n := tinkpadMap{"k": kind}
+	if len(s) > tinkpadLong {
+		i := tinkpadLong
+		for i > 0 && !utf8.RuneStart(s[i]) {
+			i--
+		}
+		s = s[:i]
+		n["m"] = true
+	}
+	n["v"] = s
+	if class != "" {
+		n["c"] = class
+	}
+	return n
+}
+
+// tinkpadSaid is what a value says of itself, if it does
+func tinkpadSaid(v reflect.Value) (s string, ok bool) {
+	defer func() {
+		if recover() != nil {
+			s, ok = "", false
+		}
+	}()
+	if !v.CanInterface() {
+		return "", false
+	}
+	switch x := v.Interface().(type) {
+	case error:
+		return x.Error(), true
+	case fmt.Stringer:
+		return x.String(), true
+	}
+	return "", false
+}
+
+func tinkpadNode(v reflect.Value, deep int, above []uintptr) tinkpadMap {
+	tinkpadLeft--
+	for v.Kind() == reflect.Interface && !v.IsNil() {
+		v = v.Elem()
+	}
+	if !v.IsValid() {
+		return tinkpadMap{"k": "nil", "v": "nil"}
+	}
+	t := v.Type()
+	class := t.String()
+	switch v.Kind() {
+	case reflect.Interface, reflect.Ptr, reflect.Map, reflect.Slice, reflect.Func, reflect.Chan:
+		if v.IsNil() {
+			if v.Kind() == reflect.Slice {
+				return tinkpadMap{"k": "list", "c": class, "n": 0, "i": []int{}}
+			}
+			return tinkpadMap{"k": "nil", "v": "nil", "c": class}
+		}
+	}
+	if v.Kind() == reflect.Ptr || v.Kind() == reflect.Map {
+		for _, p := range above {
+			if p == v.Pointer() {
+				return tinkpadMap{"k": "cut", "v": "the same " + class + " again"}
+			}
+		}
+		above = append(above[:len(above):len(above)], v.Pointer())
+	}
+	if s, ok := tinkpadSaid(v); ok {
+		return tinkpadText("obj", s, class)
+	}
+	named := "" // the type of a plain value, when it isn't the usual one
+	if t.PkgPath() != "" {
+		named = class
+	}
+	switch v.Kind() {
+	case reflect.Bool:
+		return tinkpadText("bool", strconv.FormatBool(v.Bool()), named)
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return tinkpadText("num", strconv.FormatInt(v.Int(), 10), named)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return tinkpadText("num", strconv.FormatUint(v.Uint(), 10), named)
+	case reflect.Float32, reflect.Float64:
+		return tinkpadText("num", strconv.FormatFloat(v.Float(), 'g', -1, t.Bits()), named)
+	case reflect.Complex64, reflect.Complex128:
+		return tinkpadText("num", fmt.Sprint(v.Complex()), named)
+	case reflect.String:
+		return tinkpadText("str", v.String(), named)
+	case reflect.Ptr:
+		n := tinkpadNode(v.Elem(), deep, above)
+		if c, ok := n["c"].(string); ok && c == t.Elem().String() {
+			n["c"] = class
+		} else if !ok {
+			n["c"] = class
+		}
+		return n
+	case reflect.Struct:
+		if !v.CanAddr() { // a copy that can be looked into, private fields too
+			w := reflect.New(t).Elem()
+			w.Set(v)
+			v = w
+		}
+		return tinkpadItems("obj", class, t.NumField(), deep, func(i int) (interface{}, reflect.Value) {
+			f := v.Field(i)
+			if !f.CanInterface() {
+				f = reflect.NewAt(f.Type(), unsafe.Pointer(f.UnsafeAddr())).Elem()
+			}
+			return t.Field(i).Name, f
+		}, above)
+	case reflect.Map:
+		keys := v.MapKeys()
+		names := make([]string, len(keys))
+		order := make([]int, len(keys))
+		for i, k := range keys {
+			order[i] = i
+			if s, ok := tinkpadSaid(k); ok {
+				names[i] = s
+			} else {
+				names[i] = fmt.Sprint(k)
+			}
+		}
+		sort.SliceStable(order, func(a, b int) bool {
+			x, y := keys[order[a]], keys[order[b]]
+			switch x.Kind() {
+			case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+				return x.Int() < y.Int()
+			case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+				return x.Uint() < y.Uint()
+			case reflect.Float32, reflect.Float64:
+				return x.Float() < y.Float()
+			}
+			return names[order[a]] < names[order[b]]
+		})
+		return tinkpadItems("map", class, len(keys), deep, func(i int) (interface{}, reflect.Value) {
+			return names[order[i]], v.MapIndex(keys[order[i]])
+		}, above)
+	case reflect.Slice, reflect.Array:
+		if t.Elem().Kind() == reflect.Uint8 && v.Kind() == reflect.Slice {
+			if s := string(v.Bytes()); tinkpadReads(s) {
+				return tinkpadText("str", s, class)
+			}
+		}
+		return tinkpadItems("list", class, v.Len(), deep, func(i int) (interface{}, reflect.Value) { return i, v.Index(i) }, above)
+	case reflect.Func:
+		return tinkpadMap{"k": "func", "v": class}
+	}
+	return tinkpadMap{"k": "obj", "v": class}
+}
+
+func tinkpadReads(s string) bool {
+	if s == "" || !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		if !unicode.IsPrint(r) && r != '\n' && r != '\t' && r != '\r' {
+			return false
+		}
+	}
+	return true
+}
+
+func tinkpadItems(kind, class string, size, deep int, at func(int) (interface{}, reflect.Value), above []uintptr) tinkpadMap {
+	items := []interface{}{}
+	n := tinkpadMap{"k": kind, "c": class, "n": size}
+	for i := 0; i < size && deep < tinkpadDeep; i++ {
+		if len(items) >= tinkpadWide || tinkpadLeft <= 0 {
+			break
+		}
+		key, v := at(i)
+		items = append(items, []interface{}{key, tinkpadNode(v, deep+1, above)})
+	}
+	if len(items) < size {
+		n["m"] = true
+	}
+	n["i"] = items
+	return n
+}

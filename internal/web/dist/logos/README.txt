@@ -1,6 +1,6 @@
 The logos of the languages and frameworks, from Devicon
-(https://github.com/devicons/devicon), and Node.js's from Simple Icons
-(https://simpleicons.org, CC0). Django's is in its reversed form, white
+(https://github.com/devicons/devicon), and Node.js's and Go's from Simple
+Icons (https://simpleicons.org, CC0). Django's is in its reversed form, white
 on green, so it can be seen in dark mode. The logos are trademarks of their
 owners, who have nothing to do with Tinkpad.
 

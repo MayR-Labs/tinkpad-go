@@ -24,7 +24,7 @@ func TestCollectorCutAnywhere(t *testing.T) {
 		for i := 0; i < len(in); i += size {
 			_, _ = w.Write([]byte(in[i:min(i+size, len(in))]))
 		}
-		c.close()
+		c.close(0)
 		if g := strings.ReplaceAll(got.String(), "||", "|"); g != want {
 			t.Fatalf("in pieces of %d\ngot  %q\nwant %q", size, g, want)
 		}

@@ -69,6 +69,8 @@ func TestAsks(t *testing.T) {
 		"composer agrees":   {"php", "8.5.14", map[string]string{"composer.json": `{"require":{"php":"^8.2"}}`}, ""},
 		"composer, nothing": {"php", "8.5.14", map[string]string{"composer.json": `{"require":[]}`}, ""},
 		"another language":  {"dart", "3.0.0", map[string]string{".nvmrc": "26"}, ""},
+		"go":                {"go", "1.24.0", map[string]string{"go.mod": "module a\n\ngo 1.21\n\ntoolchain go1.27.5\n"}, "This project asks for Go 1.27.5 (go.mod), which Go 1.24.0 downloads when it runs"},
+		"go agrees":         {"go", "1.27.5", map[string]string{"go.mod": "module a\n\ngo 1.26\n"}, ""},
 		"no files":          {"node", "24.22.3", nil, ""},
 	} {
 		root := t.TempDir()

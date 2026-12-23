@@ -33,6 +33,8 @@ These files in the project's folder are read. The first with a version Tinkpad c
 
 `3.11` means any 3.11, and `3.11.4` only that one. Names such as `lts/*` aren't compared.
 
+Go is different: `go` and `toolchain` in `go.mod` name the oldest version that will do, and an older Go downloads a newer one by itself. The note says when that will happen.
+
 ## JavaScript and Node.js
 
 Needs Node.js 16 or newer.
@@ -82,3 +84,16 @@ Needs Dart 3.0 or newer.
 - A class shows its fields if it has a `toJson()`. Otherwise it shows its `toString()`.
 - Dart compiles before it runs, so a run takes longer than in the others.
 - In a Flutter project, code that uses `package:flutter` or `dart:ui` can't run, because it needs the Flutter engine. The rest of the project's code can.
+
+## Go
+
+Needs Go 1.21 or newer.
+
+- `package main` and `main()` are optional. If you write a `main()`, the pad runs as it is.
+- The standard library needs no `import`. `rand` means `math/rand` and `template` means `text/template`; import the other one if you want it.
+- Variables of the pad and imports may be left unused.
+- If the last line gives several values, each is shown. An `error` at the end is left out when it is `nil`, and shown as a warning when it isn't.
+- A function sees a variable of the pad when you make it with `var` and its value doesn't come from another variable. One made with `:=` belongs to the lines around it, as in any Go function.
+- In a project, the pad is a package of the project's module. It can import every package that `go.mod` knows, `internal` ones too. No file is added to the project.
+- Outside a project, only the standard library is there.
+- Go compiles before it runs, so a run takes longer than in the others, most of all the first. The time shown, and the time limit, are of your code alone.

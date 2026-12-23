@@ -16,6 +16,8 @@ type fixer interface {
 	report(kind string, data json.RawMessage) (json.RawMessage, bool)
 	// stderr rewrites a line, or turns it into an event
 	stderr(line string) (text string, ev *Event)
+	// finish gives what stderr held back, once the program has ended
+	finish(code int) (text string, ev *Event)
 }
 
 const (
@@ -213,12 +215,20 @@ func (c *collector) flush() {
 }
 
 // close sends what is left. Nothing is sent after it.
-func (c *collector) close() {
+func (c *collector) close(code int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.full {
 		for _, s := range c.streams {
 			s.take(true)
+			if s.name == "stderr" && c.fix != nil {
+				text, ev := c.fix.finish(code)
+				s.print([]byte(text))
+				if ev != nil {
+					c.flush()
+					c.emit(*ev)
+				}
+			}
 		}
 	}
 	c.flush()

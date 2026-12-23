@@ -109,8 +109,14 @@ jobs:
       - name: Run the pads of every language
         env:
           # GitHub's Macs come without PHP
-          TINKPAD_TEST_LANGS: ${{ runner.os == 'macOS' && 'node,python,dart' || 'node,php,python,dart' }}
+          TINKPAD_TEST_LANGS: ${{ runner.os == 'macOS' && 'node,python,dart,go' || 'node,php,python,dart,go' }}
         run: go test -v ./internal/runner
+
+      - name: Run Go pads on the oldest Go
+        if: runner.os == 'Linux'
+        run: |
+          oldest="$(cd "$RUNNER_TEMP" && GOTOOLCHAIN=go1.21.13 go env GOROOT)/bin/go"
+          TINKPAD_TEST_LANGS=go TINKPAD_TEST_GO="$oldest" go test -v -run '^TestGo' ./internal/runner
 
       - name: Make the projects
         if: runner.os == 'Linux'

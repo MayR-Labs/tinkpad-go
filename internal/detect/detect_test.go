@@ -35,6 +35,7 @@ func TestAt(t *testing.T) {
 		"node":             {map[string]string{"package.json": "\ufeff{}"}, "node"},
 		"broken json":      {map[string]string{"package.json": "{"}, ""},
 		"dart":             {map[string]string{"pubspec.yaml": "name: a"}, "dart"},
+		"go":               {map[string]string{"go.mod": "module a", "package.json": "{}"}, "go node"},
 		"virtual env only": {map[string]string{".venv/pyvenv.cfg": ""}, "python"},
 		"nothing":          {map[string]string{"notes.txt": ""}, ""},
 	} {

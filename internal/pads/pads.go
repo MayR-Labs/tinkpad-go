@@ -449,7 +449,7 @@ func (p *Pads) Reopen(id string) (string, error) {
 	p.data.Closed = slices.Delete(p.data.Closed, i, i+1)
 	if p.check(pad.Kind, pad.Project) != nil { // its project was forgotten
 		k, _ := lang.KindOf(pad.Kind)
-		pad.Kind, pad.Project = map[string]string{"node": "javascript", "php": "php", "python": "python", "dart": "dart"}[k.Lang], ""
+		pad.Kind, pad.Project = map[string]string{"node": "javascript", "php": "php", "python": "python", "dart": "dart", "go": "go"}[k.Lang], ""
 	}
 	pad.Used = time.Now()
 	p.data.Pads = append(p.data.Pads, pad)

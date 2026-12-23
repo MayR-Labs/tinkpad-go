@@ -50,7 +50,7 @@ ol, dl, dd { margin: 0; padding: 0 } code { font: .92em var(--mono); background:
 
 /* The logo of a language */
 .badge { display: block; width: 20px; height: 20px; flex: none } .badge.big { width: 40px; height: 40px }
-.badge[src*=php] { width: 26px; margin: 0 -3px } .badge.big[src*=php] { width: 52px; margin: 0 }
+.badge[src*=php] { width: 26px; margin: 0 -3px } .badge.big[src*=php] { width: 52px; margin: 0 } .badge[src*="/go."] { width: 28px; margin: 0 -4px } .badge.big[src*="/go."] { width: 60px; margin: 0 }
 .badge.none { display: grid; place-items: center; border-radius: 5px; font: 700 10px/1 var(--mono); background: var(--line2); color: var(--text) } .badge.none.big { border-radius: 10px; font-size: 17px }
 
 .app { height: 100%; display: flex; flex-direction: column }

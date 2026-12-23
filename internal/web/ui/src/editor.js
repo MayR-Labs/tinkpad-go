@@ -10,6 +10,7 @@ import { javascript } from '@codemirror/lang-javascript'
 import { php } from '@codemirror/lang-php'
 import { python } from '@codemirror/lang-python'
 import { dart } from '@codemirror/legacy-modes/mode/clike'
+import { go } from '@codemirror/legacy-modes/mode/go'
 import { tags as t } from '@lezer/highlight'
 import { hints } from './lib.js'
 import { S, code, onCode, typed, run, stop, say } from './state.js'
@@ -21,7 +22,7 @@ const members = EditorState.languageData.of(() => [{ autocomplete: (c) => (c.mat
 const js = () => [javascript({ typescript: true }), indentUnit.of('  '), members]
 const phpPad = () => [php({ plain: true }), indentUnit.of('    '), words]
 const py = () => [python(), indentUnit.of('    '), members]
-const languages = { javascript: js, node: js, php: phpPad, laravel: phpPad, python: py, django: py, dart: () => [StreamLanguage.define(dart), indentUnit.of('  '), words] }
+const languages = { javascript: js, node: js, php: phpPad, laravel: phpPad, python: py, django: py, dart: () => [StreamLanguage.define(dart), indentUnit.of('  '), words], go: () => [StreamLanguage.define(go), indentUnit.of('\t'), words] }
 
 const colors = HighlightStyle.define([
   { tag: [t.keyword, t.operatorKeyword, t.modifier, t.controlKeyword, t.self], class: 'c-k' },

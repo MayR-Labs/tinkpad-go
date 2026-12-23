@@ -433,6 +433,8 @@ func (d *dartFixer) report(kind string, data json.RawMessage) (json.RawMessage, 
 	return b, true
 }
 
+func (d *dartFixer) finish(int) (string, *Event) { return "", nil }
+
 var dartError = regexp.MustCompile(`^(?:file://)?(.*\.dart):(\d+):(\d+): (Error|Warning|Context|Info): (.*?)\s*$`)
 
 // stderr turns the compiler's errors into reports. The lines of code it prints

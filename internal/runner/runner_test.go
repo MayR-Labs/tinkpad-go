@@ -382,6 +382,68 @@ func TestDart(t *testing.T) {
 	})
 }
 
+func TestGo(t *testing.T) {
+	samples(t, "go", "", []sample{
+		{"value", "6 * 7", "=42;"},
+		{"several lines", "x := 5\ny := x * 2 // twice\ny + 1", "=11;"},
+		{"declaration", "x := 5", ""},
+		{"prints", `fmt.Println("hi")`, "hi\n"},
+		{"imports itself", `strings.Fields(" a b ")`, `=[]string["a","b"];`},
+		{"own imports", "import \"os\"\nimport (\n\t\"fmt\"\n\tstr \"strings\"\n)\nstr.ToUpper(\"a\")", `="A";`},
+		{"struct", "type User struct {\n\tName string\n\tage int\n}\nfunc (u User) Old() bool { return u.age > 60 }\nu := &User{\"Ada\", 85}\nfmt.Println(u.Old())\nu", "true\n=*main.User{Name:\"Ada\",age:85};"},
+		{"function sees var", "func twice(n int) int { return n * rate }\nvar rate = 2\ntwice(4)", "=8;"},
+		{"generics", "func Map[T, U any](in []T, f func(T) U) (out []U) {\n\tfor _, x := range in {\n\t\tout = append(out, f(x))\n\t}\n\treturn\n}\nMap([]int{1, 2}, func(n int) string { return strconv.Itoa(n) })", `=[]string["1","2"];`},
+		{"map", `map[string]int{"b": 2, "a": 1}`, "=map[string]int{a:1,b:2};"},
+		{"says itself", `time.Duration(1500) * time.Millisecond`, "=time.Duration<1.5s>;"},
+		{"private field", `struct{ at time.Time }{time.Unix(0, 0).UTC()}`, "=struct { at time.Time }{at:time.Time<1970-01-01 00:00:00 +0000 UTC>};"},
+		{"bytes", `[]byte("hi")`, `=[]uint8<"hi">;`},
+		{"nil error left out", `strconv.Atoi("12")`, "=12;"},
+		{"error given back", `strconv.Atoi("no")`, `!*strconv.NumError:strconv.Atoi: parsing "no": invalid syntax@0;`},
+		{"no value", "var wg sync.WaitGroup\nwg.Add(1)\ngo func() { defer wg.Done(); fmt.Println(\"in\") }()\nwg.Wait()", "in\n"},
+		{"no value of its own", "func say() { fmt.Println(\"said\") }\nsay()", "said\n"},
+		{"circular", "type N struct{ Next *N }\nn := &N{}\nn.Next = n\nn", "=*main.N{Next:the same *main.N again};"},
+		{"nil pointer", "var p *int\np", "=*int<nil>;"},
+		{"called at once", "func() int { return 3 }()", "=3;"},
+		{"control", "if true {\n\tfmt.Print(1)\n} else {\n\tfmt.Print(2)\n}\nfor i := 0; i < 2; i++ { fmt.Print(i) }", "101"},
+		{"whole program", "package main\n\nimport \"fmt\"\n\nvar who = \"you\"\n\nfunc main() {\n\tfmt.Println(\"hi\", who)\n}", "hi you\n"},
+		{"empty", "", ""},
+
+		{"undefined", "\n\nx := foo + 1", "!Doesn't compile:undefined: foo@3;"},
+		{"mismatch", "x := 1\n  x = \"a\"", "!Doesn't compile:cannot use \"a\" (untyped string constant) as int value in assignment@2;"},
+		{"not finished", "a := 1\nif a == 1 {", "!Doesn't compile:syntax error: unexpected EOF, expected }@2;"},
+		{"unknown package", "import \"example.com/no\"\nno.X()", "!Doesn't compile:no required module provides package example.com/no; to add it:\ngo get example.com/no@1;"},
+		{"panics", "a := []int{1}\ni := 3\n\na[i]", "!panic:runtime error: index out of range [3] with length 1@4;"},
+		{"panics inside", "func f() {\n\tpanic(errors.New(\"no\"))\n}\nf()", "!panic:no@2;"},
+		{"deadlock", "c := make(chan int)\n<-c", "!fatal error:all goroutines are asleep - deadlock!@2;"},
+		{"deadlocked elsewhere", "done := make(chan int)\ngo func() {\n\tpanic(\"inside\")\n}()\n<-done", "!panic:inside@3;"},
+	})
+	goKind, _ := lang.KindOf("go")
+	r := run(t, Spec{Kind: goKind, Program: program(t, "go", ""), Code: "fmt.Fprintln(os.Stderr, \"panic: not one\")\nos.Exit(3)"})
+	if r.end.Code != 3 || r.out != "panic: not one\n" || len(r.data("error")) != 0 {
+		t.Errorf("exit: %+v %q", r.end, r.brief())
+	}
+}
+
+func TestGoProject(t *testing.T) {
+	root := t.TempDir()
+	files(t, root, map[string]string{
+		"go.mod":                "module example.com/shop\n\ngo 1.18\n",
+		"internal/cart/cart.go": "package cart\n\ntype Cart struct{ total int }\n\nfunc New(n int) *Cart { return &Cart{n} }\n\nfunc (c *Cart) Fail() {\n\tpanic(\"empty\")\n}\n",
+		"data.txt":              "here",
+	})
+	t.Cleanup(func() {
+		if left, _ := os.ReadDir(root); len(left) != 3 {
+			t.Errorf("the project has %d files now", len(left))
+		}
+	})
+	samples(t, "go", root, []sample{
+		{"internal package", "import \"example.com/shop/internal/cart\"\ncart.New(3)", "=*cart.Cart{total:3};"},
+		{"its folder", "os.ReadFile(\"data.txt\")", `=[]uint8<"here">;`},
+		{"panics inside", "import \"example.com/shop/internal/cart\"\n\ncart.New(3).Fail()", "!panic:empty@3;"},
+		{"undefined", "import \"example.com/shop/internal/cart\"\ncart.Nope()", "!Doesn't compile:undefined: cart.Nope@2;"},
+	})
+}
+
 func TestStopping(t *testing.T) {
 	p := program(t, "python", "")
 	k, _ := lang.KindOf("python")

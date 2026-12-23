@@ -50,6 +50,9 @@ func (l *Lang) Asks(root string, p Program) string {
 	if root == "" {
 		return ""
 	}
+	if l.ID == "go" {
+		return goAsks(root, p)
+	}
 	for _, a := range asks[l.ID] {
 		b, err := os.ReadFile(filepath.Join(root, a.file))
 		if err != nil {
@@ -69,6 +72,31 @@ func (l *Lang) Asks(root string, p Program) string {
 		return fmt.Sprintf("This project asks for %s %s (%s); running %s", l.Name, want, a.file, p.Version)
 	}
 	return ""
+}
+
+var goMod = regexp.MustCompile(`(?m)^(?:go\s+|toolchain\s+go)(\d+)\.(\d+)(?:\.(\d+))?`)
+
+// goAsks reads go.mod, whose version is the least that will do. An older go
+// downloads the one it needs by itself.
+func goAsks(root string, p Program) string {
+	b, _ := os.ReadFile(filepath.Join(root, "go.mod"))
+	var have, want [3]int
+	if n, _ := fmt.Sscanf(p.Version, "%d.%d.%d", &have[0], &have[1], &have[2]); n < 2 {
+		return ""
+	}
+	for _, m := range goMod.FindAllStringSubmatch(string(b), -1) {
+		var v [3]int
+		for i := range v {
+			v[i], _ = strconv.Atoi(m[i+1])
+		}
+		if less(want, v) {
+			want = v
+		}
+	}
+	if !less(have, want) {
+		return ""
+	}
+	return fmt.Sprintf("This project asks for Go %d.%d.%d (go.mod), which Go %s downloads when it runs", want[0], want[1], want[2], p.Version)
 }
 
 var (
