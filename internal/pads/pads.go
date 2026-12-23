@@ -12,7 +12,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -44,7 +43,8 @@ type Pad struct {
 	ID      string    `json:"id"`
 	Kind    string    `json:"kind"` // empty until a language is chosen
 	Project string    `json:"project,omitempty"`
-	Title   string    `json:"title,omitempty"` // when the person gave it one
+	Title   string    `json:"title,omitempty"`   // when the person gave it one
+	Program string    `json:"program,omitempty"` // chosen for this pad alone
 	Code    string    `json:"code"`
 	Used    time.Time `json:"used"`
 }
@@ -54,6 +54,8 @@ type Project struct {
 	detect.Project
 	Env    []string  `json:"env,omitempty"` // the harmless part, for after a restart
 	Opened time.Time `json:"opened"`
+	// Programs are the ones chosen for its pads, by language
+	Programs map[string]string `json:"programs,omitempty"`
 }
 
 type saved struct {
@@ -331,18 +333,24 @@ func (p *Pads) check(kind, project string) error {
 	return nil
 }
 
-// New makes a pad. An empty kind asks for the language later.
-func (p *Pads) New(kind, project, code string) (*Pad, error) {
+// Draft is a pad to make. An empty kind asks for the language later.
+type Draft struct{ Kind, Project, Title, Program, Code string }
+
+// New makes a pad
+func (p *Pads) New(d Draft) (*Pad, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if err := p.check(kind, project); err != nil {
+	if err := p.check(d.Kind, d.Project); err != nil {
 		return nil, err
 	}
-	if len(code) > maxCode {
+	if len(d.Code) > maxCode {
 		return nil, errors.New("that is too long for a pad")
 	}
-	pad := p.add(kind, project)
-	pad.Code = code
+	pad := p.add(d.Kind, d.Project)
+	pad.Code, pad.Title = d.Code, title(d.Title)
+	if filepath.IsAbs(d.Program) {
+		pad.Program = d.Program
+	}
 	p.changed()
 	out := *pad
 	return &out, nil
@@ -379,10 +387,14 @@ func (p *Pads) Update(id string, c Change) error {
 		if a := p.runs[id]; a != nil && a.run != nil && (kind != pad.Kind || project != pad.Project) {
 			return ErrBusy
 		}
+		from, _ := lang.KindOf(pad.Kind)
+		if to, _ := lang.KindOf(kind); from.Lang != to.Lang {
+			pad.Program = ""
+		}
 		pad.Kind, pad.Project = kind, project
 	}
 	if c.Title != nil {
-		pad.Title = strings.TrimSpace(firstRunes(*c.Title, 80))
+		pad.Title = title(*c.Title)
 	}
 	if c.Code != nil && *c.Code != pad.Code {
 		if len(*c.Code) > maxCode {
@@ -398,6 +410,8 @@ func (p *Pads) Update(id string, c Change) error {
 	}
 	return nil
 }
+
+func title(s string) string { return strings.TrimSpace(firstRunes(s, 80)) }
 
 func firstRunes(s string, n int) string {
 	r := []rune(s)
@@ -550,71 +564,6 @@ func (p *Pads) environ(pad *Pad) (environ []string, root string, err error) {
 	return environ, proj.Root, nil
 }
 
-// ---------- languages ----------
-
-// Program says which program runs a pad, or how to get it
-type Program struct {
-	Lang    string      `json:"lang"`
-	Name    string      `json:"name"`
-	Path    string      `json:"path,omitempty"`
-	Version string      `json:"version,omitempty"`
-	Note    string      `json:"note,omitempty"` // the project asks for another version
-	Missing bool        `json:"missing,omitempty"`
-	Problem string      `json:"problem,omitempty"`
-	Hints   []lang.Hint `json:"hints,omitempty"`
-	URL     string      `json:"url,omitempty"`
-	OS      string      `json:"os"`
-}
-
-func (p *Pads) find(l *lang.Lang, environ []string, root, chosen string) (lang.Program, Program) {
-	got, err := l.Find(environ, root, chosen)
-	out := Program{Lang: l.ID, Name: l.Name, Path: got.Path, Version: got.Version, OS: runtime.GOOS}
-	if err != nil {
-		out.Problem, out.Missing, out.Path = err.Error(), errors.Is(err, lang.ErrMissing), ""
-		out.Hints, out.URL = l.Hints(environ), l.URL
-	} else {
-		out.Note = l.Asks(root, got)
-	}
-	return got, out
-}
-
-// ProgramOf looks for the program a pad needs
-func (p *Pads) ProgramOf(id string) (Program, error) {
-	p.mu.Lock()
-	pad := p.pad(id)
-	if pad == nil {
-		p.mu.Unlock()
-		return Program{}, ErrNotFound
-	}
-	k, ok := lang.KindOf(pad.Kind)
-	if !ok {
-		p.mu.Unlock()
-		return Program{}, errors.New("choose a language first")
-	}
-	environ, root, err := p.environ(pad)
-	chosen := p.data.Settings.Programs[k.Lang]
-	p.mu.Unlock()
-	if err != nil {
-		return Program{}, err
-	}
-	_, out := p.find(lang.Of(k.Lang), environ, root, chosen)
-	return out, nil
-}
-
-// Programs looks for every language, for pads without a project
-func (p *Pads) Programs() []Program {
-	p.mu.Lock()
-	environ, chosen := p.data.Env, p.data.Settings.Programs
-	p.mu.Unlock()
-	out := make([]Program, len(lang.Langs))
-	var wg sync.WaitGroup
-	for i := range lang.Langs {
-		wg.Go(func() { _, out[i] = p.find(&lang.Langs[i], environ, "", chosen[lang.Langs[i].ID]) })
-	}
-	wg.Wait()
-	return out
-}
-
 // ---------- pages ----------
 
 type message map[string]any
@@ -691,7 +640,10 @@ type padView struct {
 	Kind    string `json:"kind"`
 	Project string `json:"project,omitempty"`
 	Title   string `json:"title,omitempty"`
+	Program string `json:"program,omitempty"`
 }
+
+func view(x *Pad) padView { return padView{x.ID, x.Kind, x.Project, x.Title, x.Program} }
 
 type closedView struct {
 	padView
@@ -700,19 +652,20 @@ type closedView struct {
 
 type projectView struct {
 	detect.Project
-	Opened time.Time `json:"opened"`
+	Opened   time.Time         `json:"opened"`
+	Programs map[string]string `json:"programs,omitempty"`
 }
 
 func (p *Pads) lists() message {
 	open, closed, projects := []padView{}, []closedView{}, []projectView{}
 	for _, x := range p.data.Pads {
-		open = append(open, padView{x.ID, x.Kind, x.Project, x.Title})
+		open = append(open, view(x))
 	}
 	for _, x := range slices.Backward(p.data.Closed) {
-		closed = append(closed, closedView{padView{x.ID, x.Kind, x.Project, x.Title}, firstRunes(strings.TrimSpace(x.Code), 80)})
+		closed = append(closed, closedView{view(x), firstRunes(strings.TrimSpace(x.Code), 80)})
 	}
 	for _, x := range p.data.Projects {
-		projects = append(projects, projectView{x.Project, x.Opened})
+		projects = append(projects, projectView{x.Project, x.Opened, x.Programs})
 	}
 	slices.SortFunc(projects, func(a, b projectView) int { return b.Opened.Compare(a.Opened) })
 	return message{"t": "lists", "pads": open, "closed": closed, "projects": projects}

@@ -114,7 +114,7 @@ func TestEnvironmentStaysWithItsProject(t *testing.T) {
 func TestKeptAfterRestart(t *testing.T) {
 	home := t.TempDir()
 	p := load(t, home)
-	pad, err := p.New("php", "", "echo 1;")
+	pad, err := p.New(Draft{Kind: "php", Code: "echo 1;"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,8 +145,8 @@ func TestDamagedFileIsKept(t *testing.T) {
 func TestCloseAndReopen(t *testing.T) {
 	p := load(t, t.TempDir())
 	defer p.Close()
-	a, _ := p.New("php", "", "1")
-	empty, _ := p.New("php", "", " \n")
+	a, _ := p.New(Draft{Kind: "php", Code: "1"})
+	empty, _ := p.New(Draft{Kind: "php", Code: " \n"})
 	_ = p.Remove(a.ID)
 	_ = p.Remove(empty.ID)
 	id, err := p.Reopen("")
@@ -227,12 +227,87 @@ func TestAnotherVersion(t *testing.T) {
 	}
 }
 
+func TestChoosingAVersion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses shell scripts")
+	}
+	node := func(version string) string {
+		path := filepath.Join(t.TempDir(), "node")
+		if err := os.WriteFile(path, []byte("#!/bin/sh\necho v"+version+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	usual, other, third := node("24.1.0"), node("26.2.0"), node("22.3.0")
+	root, home := folder(t, "package.json"), t.TempDir()
+	_ = os.WriteFile(filepath.Join(root, ".nvmrc"), []byte("26"), 0o644)
+	p := load(t, home)
+	environ := []string{"PATH=" + filepath.Dir(usual) + ":" + filepath.Dir(other)}
+	o, err := p.Open(Request{Dir: root, Env: environ})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _ := p.New(Draft{Kind: "node", Project: p.data.Projects[0].ID})
+	want := func(id, version, chosen string) {
+		t.Helper()
+		if got, err := p.ProgramOf(id); err != nil || got.Version != version || got.Chosen != chosen || got.Problem != "" {
+			t.Errorf("got %+v %v, want %s chosen by %q", got, err, version, chosen)
+		}
+	}
+	choose := func(where, path string) {
+		t.Helper()
+		if err := p.Choose(o.Pad, where, path); err != nil {
+			t.Errorf("%s: %v", where, err)
+		}
+	}
+	want(o.Pad, "24.1.0", "")
+	if got, _ := p.ProgramOf(o.Pad); got.Wanted == nil || !strings.HasPrefix(got.Wanted.Version, "26.") {
+		t.Errorf("the one the project asks for wasn't offered: %+v", got)
+	}
+	if v, err := p.VersionsFor(o.Pad); err != nil || len(v.Programs) < 2 || v.Programs[0].Path != usual || v.Auto.Path != usual {
+		t.Errorf("%+v %v", v, err)
+	}
+	choose("pad", other)
+	want(o.Pad, "26.2.0", "pad")
+	want(second.ID, "24.1.0", "")
+	choose("project", third) // the pad follows
+	want(o.Pad, "22.3.0", "project")
+	want(second.ID, "22.3.0", "project")
+	for _, bad := range []string{"node", filepath.Join(root, "package.json"), filepath.Join(root, "gone")} {
+		if p.Choose(o.Pad, "pad", bad) == nil {
+			t.Errorf("%s was taken", bad)
+		}
+	}
+	p.Close()
+	p = load(t, home)
+	defer p.Close()
+	want(second.ID, "22.3.0", "project")
+	choose("settings", other)
+	want(o.Pad, "26.2.0", "settings")
+	choose("settings", "")
+	kind, none := "javascript", ""
+	choose("pad", other)
+	if _ = p.Update(o.Pad, Change{Kind: &kind, Project: &none}); p.pad(o.Pad).Program != other {
+		t.Error("the choice was lost with the same language")
+	}
+	kind = "php"
+	if _ = p.Update(o.Pad, Change{Kind: &kind}); p.pad(o.Pad).Program != "" {
+		t.Error("a PHP pad would run with Node.js")
+	}
+	_ = os.Remove(third)
+	_ = p.Choose(second.ID, "pad", other)
+	_ = os.Remove(other)
+	if got, _ := p.ProgramOf(second.ID); !strings.Contains(got.Problem, "chosen for this pad") {
+		t.Errorf("%+v", got)
+	}
+}
+
 // A page that stops reading must not hold the others up
 func TestSlowPageIsLetGo(t *testing.T) {
 	p := load(t, t.TempDir())
 	defer p.Close()
 	slow := p.Follow("x")
-	pad, _ := p.New("php", "", "")
+	pad, _ := p.New(Draft{Kind: "php", Code: ""})
 	for i := range 2000 {
 		code := strings.Repeat("x", i+1)
 		_ = p.Update(pad.ID, Change{Code: &code})

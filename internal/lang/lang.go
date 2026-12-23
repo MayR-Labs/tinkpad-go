@@ -130,20 +130,13 @@ func (l *Lang) Find(environ []string, root, chosen string) (Program, error) {
 	if chosen != "" {
 		p, err := l.check(environ, chosen)
 		if err != nil {
-			return p, fmt.Errorf("%s, chosen in Settings: %w", chosen, err)
+			return p, fmt.Errorf("%s: %w", chosen, err)
 		}
 		return p, nil
 	}
 	var tries []string
 	if l.ID == "python" {
-		for _, dir := range []string{filepath.Join(root, ".venv"), filepath.Join(root, "venv"), filepath.Join(root, "env")} {
-			if root != "" && exists(filepath.Join(dir, "pyvenv.cfg")) {
-				tries = append(tries, venvPython(dir))
-			}
-		}
-		if v := env.Get(environ, "VIRTUAL_ENV"); v != "" {
-			tries = append(tries, venvPython(v))
-		}
+		tries = venvs(environ, root)
 	}
 	for _, name := range l.programs {
 		tries = append(tries, onPath(environ, name)...)
@@ -165,6 +158,20 @@ func (l *Lang) Find(environ []string, root, chosen string) (Program, error) {
 }
 
 type tooOld struct{ error }
+
+// venvs are the Pythons of the project's virtual environments and the active one
+func venvs(environ []string, root string) []string {
+	var out []string
+	for _, name := range []string{".venv", "venv", "env"} {
+		if dir := filepath.Join(root, name); root != "" && exists(filepath.Join(dir, "pyvenv.cfg")) {
+			out = append(out, venvPython(dir))
+		}
+	}
+	if v := env.Get(environ, "VIRTUAL_ENV"); v != "" {
+		out = append(out, venvPython(v))
+	}
+	return out
+}
 
 func venvPython(dir string) string {
 	if runtime.GOOS == "windows" {

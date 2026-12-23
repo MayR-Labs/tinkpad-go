@@ -13,15 +13,21 @@ In every language:
 
 ## Which program is used
 
-1. The one you set in Settings, under Programs.
+1. The one you chose: for the pad, else for its project, else for all pads.
 2. For Python, the project's `.venv`, `venv` or `env`, then an active virtual environment.
 3. The first on the `PATH` of the shell you opened the pad from. This is how nvm, pyenv, Herd and others are followed.
 
 If you switch versions in a shell, run `tinkpad` again there.
 
+### Choosing another version
+
+Click the version at the top right of a pad. It lists the versions on this computer: those on the `PATH`, and those kept by Homebrew, Herd, nvm, fnm, Volta, pyenv, uv, asdf, mise, Flutter, fvm, Go and the usual installers. Choose one for this pad, for its project or for all pads, or type the path of another. Tinkpad doesn't install versions.
+
+A Python that isn't the project's own virtual environment doesn't have the packages installed there.
+
 ### When the project asks for another version
 
-Tinkpad doesn't switch versions for you. If the project asks for another one than the program above, a note beside the project's name shows both, such as "This project asks for Node.js 26 (.nvmrc); running 24.22.3". The pad still runs.
+Tinkpad doesn't switch versions by itself. If the project asks for another one than the program above, a note beside the project's name shows both, such as "This project asks for Node.js 26 (.nvmrc); running 24.22.3". The pad still runs. If you have a version that fits, a button beside the note uses it for the whole project.
 
 These files in the project's folder are read. The first with a version Tinkpad can compare decides.
 

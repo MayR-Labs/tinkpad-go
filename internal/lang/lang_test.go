@@ -2,6 +2,7 @@ package lang
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -66,5 +67,32 @@ func TestHints(t *testing.T) {
 		if l.URL == "" {
 			t.Errorf("%s has no address", l.ID)
 		}
+	}
+}
+
+func TestAll(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses shell scripts")
+	}
+	home, bin, nvm, root := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "[nvm]"), t.TempDir()
+	t.Setenv("HOME", home)
+	first := fake(t, bin, "node", "v22.1.0")
+	fake(t, filepath.Join(nvm, "versions", "node", "v26.0.0", "bin"), "node", "v26.0.0")
+	fake(t, filepath.Join(nvm, "versions", "node", "v24.9.0", "bin"), "node", "v24.9.0")
+	fake(t, filepath.Join(nvm, "versions", "node", "v8.0.0", "bin"), "node", "v8.0.0")
+	fake(t, filepath.Join(home, ".volta", "tools", "image", "node", "24.10.0", "bin"), "node", "v24.10.0")
+	if err := os.Symlink(first, filepath.Join(home, "node")); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(root, ".nvmrc"), []byte("24"), 0o644)
+	got := []string{}
+	for _, x := range Of("node").All([]string{"PATH=" + bin + ":" + home, "NVM_DIR=" + nvm}, root) {
+		if strings.HasPrefix(x.Path, "/usr/") || strings.HasPrefix(x.Path, "/opt/") || strings.HasPrefix(x.Path, "/home/linuxbrew") {
+			continue // Homebrew's, on the computer that runs this
+		}
+		got = append(got, fmt.Sprint(x.Version, " ", x.From, " ", x.Fits))
+	}
+	if want := "22.1.0 PATH false,26.0.0 nvm false,24.10.0 Volta true,24.9.0 nvm true"; strings.Join(got, ",") != want {
+		t.Errorf("got  %s\nwant %s", strings.Join(got, ","), want)
 	}
 }

@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { html, cx, Icon, Badge, Mark, mod, alt } from './lib.js'
-import { S, onDraw, draw, start, show, menu, open, shut, newPad, closePad, reopen, rename, setKind, move, run, stop, padOf, projectOf, kindOf, nameOf, title, findProgram, copy, code, set } from './state.js'
+import { S, onDraw, draw, start, show, menu, open, shut, newPad, closePad, reopen, rename, setKind, move, run, stop, padOf, projectOf, kindOf, nameOf, title, findProgram, choose, copy, code } from './state.js'
 import { mount, edit, mark, setWrap, focus } from './editor.js'
 import { Output } from './output.js'
 import { Start } from './start.js'
@@ -17,7 +17,7 @@ function Tab({ pad }) {
   const done = (e) => { if (naming) { setNaming(false); if (e.target.value !== pad.title) rename(pad.id, e.target.value) } }
   const items = () => [
     { icon: 'pen', label: 'Rename', run: () => setNaming(true) },
-    { icon: 'copy', label: 'Duplicate', run: () => newPad(pad.kind, pad.project || '', code[pad.id] || '') },
+    { icon: 'copy', label: 'Duplicate', run: () => newPad(pad.kind, pad.project || '', code[pad.id] || '', { program: pad.program }) },
     '-',
     { icon: 'x', label: 'Close', run: () => closePad(pad.id) },
     S.pads.length > 1 && { icon: 'x', label: 'Close the others', run: async () => { show(pad.id); for (const p of S.pads.filter((p) => p !== pad)) await closePad(p.id) } },
@@ -63,7 +63,9 @@ function Bar({ pad }) {
     ${project?.production && pad.kind === 'laravel' && html`<span class="pill bad" title="APP_ENV in its .env">production</span>`}
     ${project?.flutter && pad.kind === 'dart' && html`<span class="pill" title="Code that uses package:flutter or dart:ui needs the Flutter engine, which a pad doesn’t have">without Flutter</span>`}
     <span class="sp"></span>
-    ${program?.note ? html`<span class="pill warn asks" title=${`${program.note}\n${program.path}`}><span class="cut">${program.note}</span></span>` : program?.version && html`<span class="version cut" title=${program.path}>${program.name} ${program.version}</span>`}
+    ${program?.note && html`<span class="pill warn asks" title=${program.note}><span class="cut">${program.note}</span></span>`}
+    ${program?.note && program.wanted && html`<button type="button" class="b s" title=${`${program.wanted.path}\nFor every ${program.name} pad of ${project.name}`} disabled=${running} onClick=${() => choose(pad.id, 'project', program.wanted.path)}>Use ${program.wanted.version}</button>`}
+    ${program?.version && html`<button type="button" class="version" title=${`${program.path}\nClick to choose another version`} disabled=${running} onClick=${() => open('versions', { pad })}><span class="cut">${program.name} ${program.version}</span><${Icon} name="caret" /></button>`}
   </div>`
 }
 
@@ -72,7 +74,7 @@ function Missing({ pad, program }) {
     ${!program.missing && html`<p>${program.problem[0].toUpperCase() + program.problem.slice(1)}.</p>`}
     ${program.hints?.length > 0 && html`<p class="muted">Run this in a terminal:</p>${program.hints.map((h) => html`<div class="cmd" key=${h.command}><code>${h.command}</code><button type="button" class="b s" onClick=${() => copy(h.command, 'Copied the command')}><${Icon} name="copy" />Copy</button></div>`)}`}
     ${program.url && html`<p class="muted">${program.hints?.length ? 'Or get it from' : 'Get it from'} <a href=${program.url} target="_blank" rel="noreferrer">${program.url.replace('https://', '').replace(/\/$/, '')}</a></p>`}
-    <div><button type="button" class="b" disabled=${program.loading} onClick=${() => findProgram(pad.id, true)}><${Icon} name="refresh" />${program.loading ? 'Looking…' : 'Look again'}</button> <button type="button" class="b q" onClick=${() => open('settings')}>Choose the program</button></div>
+    <div><button type="button" class="b" disabled=${program.loading} onClick=${() => findProgram(pad.id, true)}><${Icon} name="refresh" />${program.loading ? 'Looking…' : 'Look again'}</button> <button type="button" class="b q" onClick=${() => open('versions', { pad })}>Choose the program</button></div>
   </div>`
 }
 

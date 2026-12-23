@@ -126,7 +126,7 @@ export function show(id) {
 let next = null // a pad to show once it is in the list
 const showSoon = (id) => { padOf(id) ? show(id) : (next = id) }
 
-export const newPad = act(async (kind = '', project = '', text = '') => showSoon((await post('/pads', { kind, project, code: text })).id))
+export const newPad = act(async (kind = '', project = '', text = '', more = {}) => showSoon((await post('/pads', { kind, project, code: text, ...more })).id))
 
 export const closePad = act(async (id) => {
   await flush(id).catch(() => {})
@@ -144,8 +144,6 @@ export const rename = act((id, title) => put(`/pads/${id}`, { title }))
 export const setKind = act(async (id, kind, project = '') => {
   await flush(id)
   await put(`/pads/${id}`, { kind, project })
-  delete S.programs[id]
-  findProgram(id)
 })
 export const move = act((id, before) => {
   const ids = S.pads.map((p) => p.id).filter((x) => x !== id)
@@ -168,6 +166,9 @@ export const findProgram = act(async (id, again) => {
   }
   draw()
 })
+
+// choose picks the version a pad runs with: for the pad, its project or, with 'settings', every pad
+export const choose = act((id, where, path) => put(`/pads/${id}/program`, { for: where, path }))
 
 const sure = new Set() // production projects the person agreed to, until the page is loaded again
 export const run = act(async (id = S.at) => {
@@ -205,7 +206,6 @@ export const set = act(async (change) => {
   look()
   draw()
   await put('/settings', change)
-  if (change.programs) { S.programs = {}; findProgram(S.at) }
 })
 export function look() {
   const r = document.documentElement, s = S.settings
@@ -217,6 +217,16 @@ export function look() {
 
 // ---------- following the daemon ----------
 
+// What decides a pad's program. When it changes, the program is looked up again.
+const asked = {}
+function programs() {
+  for (const p of S.pads) {
+    const now = JSON.stringify([p.kind, p.project, p.program, projectOf(p)?.programs, S.settings.programs])
+    if (asked[p.id] !== now) { asked[p.id] = now; delete S.programs[p.id] }
+  }
+  findProgram(S.at)
+}
+
 function lists(m) {
   Object.assign(S, { pads: m.pads, closed: m.closed, projects: m.projects })
   for (const p of m.pads) if (!(p.id in code) || m.t === 'state') takeCode(p.id, m.codes[p.id] ?? '')
@@ -227,6 +237,7 @@ function lists(m) {
     S.at = null
     if (before) show(before.id)
   }
+  programs()
 }
 
 let calling
@@ -245,7 +256,6 @@ function on(m) {
       Object.assign(S, { ready: true, offline: false, locked: null, version: m.version, home: m.home, kinds: m.kinds, settings: m.settings, runs: m.runs, programs: {} })
       look()
       lists(m)
-      findProgram(S.at)
       flushAll()
       break
     case 'lists': lists(m); break
@@ -254,7 +264,7 @@ function on(m) {
     case 'began': S.runs[m.pad] = { id: m.run, running: true, began: m.at, events: [], tab: 'out' }; break
     case 'event': happened(m); break
     case 'cleared': delete S.runs[m.pad]; break
-    case 'settings': S.settings = m.settings; look(); break
+    case 'settings': S.settings = m.settings; look(); programs(); break
     default: return
   }
   draw()

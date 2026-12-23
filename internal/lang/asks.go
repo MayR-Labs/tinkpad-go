@@ -43,15 +43,19 @@ func firstLine(text string) string {
 	return ""
 }
 
-// Asks compares the program with the version the project in root asks for. It
-// returns a note when they differ, and nothing when they agree or when the
-// project asks for nothing it can compare, such as "lts/*".
-func (l *Lang) Asks(root string, p Program) string {
+// wanted is what a project asks for. fits is nil when it asks for nothing
+// that can be compared, such as "lts/*".
+type wanted struct {
+	version, file string
+	fits          func(Program) bool
+}
+
+func (l *Lang) wants(root string) wanted {
 	if root == "" {
-		return ""
+		return wanted{}
 	}
 	if l.ID == "go" {
-		return goAsks(root, p)
+		return goWants(root)
 	}
 	for _, a := range asks[l.ID] {
 		b, err := os.ReadFile(filepath.Join(root, a.file))
@@ -59,31 +63,41 @@ func (l *Lang) Asks(root string, p Program) string {
 			continue
 		}
 		want := strings.TrimSpace(a.read(strings.TrimPrefix(string(b), "\ufeff")))
-		ok, understood := fits(p.Version, want, l.ID == "php")
-		if !understood {
+		if _, understood := fits("1.0.0", want, l.ID == "php"); !understood {
 			continue
 		}
-		if ok {
-			return ""
-		}
+		shown := want
 		if len(want) > 1 && want[0] == 'v' {
-			want = want[1:]
+			shown = want[1:]
 		}
-		return fmt.Sprintf("This project asks for %s %s (%s); running %s", l.Name, want, a.file, p.Version)
+		return wanted{shown, a.file, func(p Program) bool {
+			ok, understood := fits(p.Version, want, l.ID == "php")
+			return ok || !understood
+		}}
 	}
-	return ""
+	return wanted{}
+}
+
+// Asks compares the program with the version the project in root asks for. It
+// returns a note when they differ.
+func (l *Lang) Asks(root string, p Program) string {
+	w := l.wants(root)
+	switch {
+	case w.fits == nil || w.fits(p):
+		return ""
+	case l.ID == "go":
+		return fmt.Sprintf("This project asks for Go %s (go.mod), which Go %s downloads when it runs", w.version, p.Version)
+	}
+	return fmt.Sprintf("This project asks for %s %s (%s); running %s", l.Name, w.version, w.file, p.Version)
 }
 
 var goMod = regexp.MustCompile(`(?m)^(?:go\s+|toolchain\s+go)(\d+)\.(\d+)(?:\.(\d+))?`)
 
-// goAsks reads go.mod, whose version is the least that will do. An older go
+// goWants reads go.mod, whose version is the least that will do. An older go
 // downloads the one it needs by itself.
-func goAsks(root string, p Program) string {
+func goWants(root string) wanted {
 	b, _ := os.ReadFile(filepath.Join(root, "go.mod"))
-	var have, want [3]int
-	if n, _ := fmt.Sscanf(p.Version, "%d.%d.%d", &have[0], &have[1], &have[2]); n < 2 {
-		return ""
-	}
+	var want [3]int
 	for _, m := range goMod.FindAllStringSubmatch(string(b), -1) {
 		var v [3]int
 		for i := range v {
@@ -93,10 +107,14 @@ func goAsks(root string, p Program) string {
 			want = v
 		}
 	}
-	if !less(have, want) {
-		return ""
+	if want == [3]int{} {
+		return wanted{}
 	}
-	return fmt.Sprintf("This project asks for Go %d.%d.%d (go.mod), which Go %s downloads when it runs", want[0], want[1], want[2], p.Version)
+	return wanted{fmt.Sprintf("%d.%d.%d", want[0], want[1], want[2]), "go.mod", func(p Program) bool {
+		var have [3]int
+		n, _ := fmt.Sscanf(p.Version, "%d.%d.%d", &have[0], &have[1], &have[2])
+		return n < 2 || !less(have, want)
+	}}
 }
 
 var (

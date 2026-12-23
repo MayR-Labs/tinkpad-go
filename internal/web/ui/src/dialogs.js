@@ -1,8 +1,8 @@
 // Dialogs, the history drawer, menus and the toast
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { html, cx, Icon, Badge, mod, alt, day, clock, took } from './lib.js'
-import { api, del, post } from './api.js'
-import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say } from './state.js'
+import { api, del, post, put } from './api.js'
+import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say, tilde } from './state.js'
 import { replace } from './editor.js'
 
 function Dialog({ title, children, foot, drawer, onClose = shut }) {
@@ -39,6 +39,30 @@ function Program({ p }) {
   return html`<label class="setting"><strong>${p.name}</strong><input class="in" value=${v} spellcheck=${false} autocomplete="off" placeholder=${p.path || 'Not installed'} onInput=${(e) => setV(e.target.value)} onBlur=${save} onKeyDown=${(e) => e.key === 'Enter' && save()} /></label>`
 }
 
+// ---------- the version of a pad ----------
+
+function Versions({ pad }) {
+  const [v, setV] = useState(null), [where, setWhere] = useState(pad.project ? 'project' : 'pad'), [path, setPath] = useState('')
+  const project = projectOf(pad)
+  const load = () => api(`/pads/${pad.id}/versions`).then((v) => { setV(v); return v }, fail)
+  useEffect(() => { load().then((v) => v && setWhere(v.pad ? 'pad' : v.project ? 'project' : v.settings ? 'settings' : project ? 'project' : 'pad')) }, [])
+  const name = v?.name || S.programs[pad.id]?.name || ''
+  const use = act(async (p) => { await put(`/pads/${pad.id}/program`, { for: where, path: p }); setPath(''); await load() })
+  const now = v?.[where] || '', list = v?.programs || []
+  // One that was typed, or is gone, is still the choice
+  const all = now && !list.some((p) => p.path === now) ? [{ path: now, from: 'its path was typed' }, ...list] : list
+  const inherits = { pad: project ? `What ${project.name} uses` : 'What all pads use', project: 'What all pads use', settings: 'Automatic' }[where]
+  const auto = { pad: '', project: '', settings: v?.auto ? `The first that is found, now ${v.auto.version}` : 'The first that is found' }[where]
+  const Choice = ({ p, on, label, note, fits }) => html`<button type="button" role="radio" aria-checked=${on} class=${cx('choice', on && 'on')} onClick=${() => !on && use(p)}><i></i><span><strong>${label}</strong>${note && html`<small class="cut" title=${note}>${note}</small>`}</span>${fits && html`<span class="pill ok">asked for</span>`}</button>`
+  return html`<${Dialog} title=${name ? `${name} version` : 'Version'} foot=${html`<span class="faint small">Tinkpad doesn’t install versions. It lists the ones it finds here.</span>`}>
+    <${Seg} label="Choose for" value=${where} options=${[['pad', 'This pad'], ...(project ? [['project', project.name]] : []), ['settings', 'All pads']]} onChange=${setWhere} />
+    ${!v ? html`<p class="muted looking"><i class="spin"></i>Looking for versions…</p>` : html`<div class="choices" role="radiogroup" aria-label=${`${name} version`}>
+      <${Choice} p="" on=${!now} label=${inherits} note=${auto} />
+      ${all.map((p) => html`<${Choice} key=${p.path} p=${p.path} on=${p.path === now} label=${p.version || 'Another program'} note=${`${p.from}, ${tilde(p.path)}`} fits=${p.fits} />`)}</div>
+      <form class="other" onSubmit=${(e) => { e.preventDefault(); use(path) }}><input class="in" aria-label="Path of another program" placeholder="Or the whole path of another" value=${path} onInput=${(e) => setPath(e.target.value)} spellcheck=${false} autocomplete="off" /><button class="b" disabled=${!path.trim()}>Use</button></form>`}
+  <//>`
+}
+
 function Settings() {
   const s = S.settings, [programs, setPrograms] = useState([])
   useEffect(() => { api('/programs').then(setPrograms, fail) }, [])
@@ -50,7 +74,7 @@ function Settings() {
     <${Row} label="Output"><${Seg} label="Where the output is" value=${s.layout} options=${[['auto', 'Automatic'], ['side', 'Beside'], ['below', 'Below']]} onChange=${(layout) => set({ layout })} /><//>
     <${Row} label="Wrap long lines"><button type="button" class=${cx('switch', s.wrap && 'on')} role="switch" aria-checked=${s.wrap} aria-label="Wrap long lines" onClick=${() => set({ wrap: !s.wrap })}></button><//>
     <${Row} label="Stop code after"><select class="in" aria-label="Stop code after" value=${String(s.timeout)} onChange=${(e) => set({ timeout: +e.target.value })}>${[[10, '10 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes'], [1800, '30 minutes'], [0, 'Never'], ...([10, 30, 60, 300, 1800, 0].includes(s.timeout) ? [] : [[s.timeout, took(s.timeout * 1000)]])].map(([v, l]) => html`<option key=${v} value=${String(v)}>${l}</option>`)}</select><//>
-    <h3>Programs</h3><p class="muted small">Tinkpad finds these by itself. To use another version, write its whole path.</p>
+    <h3>Programs</h3><p class="muted small">Tinkpad finds these by itself. To use another version in every pad, write its whole path. A pad or a project can have its own: click the version above the code.</p>
     ${programs.map((p) => html`<${Program} key=${p.lang} p=${p} />`)}
     <h3>Keys</h3><dl class="keys">${[[mod + 'Enter', 'Run'], [mod + '.', 'Stop'], [mod + '/', 'Comment'], [mod + 'F', 'Find in the code'], [alt + 'N', 'New pad'], [alt + 'W', 'Close the pad'], [alt + 'R', 'Reopen the last one closed'], [alt + '1 to 9', 'Go to a pad'], [alt + 'H', 'History']].map(([k, l]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${l}</dd></div>`)}</dl>
   <//>`
@@ -90,6 +114,7 @@ export const Over = () => {
   const o = S.over
   if (!o) return null
   if (o.kind === 'confirm') return html`<${Confirm} key="confirm" ...${o} />`
+  if (o.kind === 'versions') return html`<${Versions} key="versions" pad=${o.pad} />`
   return o.kind === 'settings' ? html`<${Settings} key="settings" />` : html`<${History} key="history" />`
 }
 

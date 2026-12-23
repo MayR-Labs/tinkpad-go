@@ -40,12 +40,12 @@ func (p *Pads) Run(id, code string) error {
 		return errors.New("choose a language first")
 	}
 	environ, root, err := p.environ(pad)
-	settings, project := p.data.Settings, pad.Project
+	settings, project, chosen := p.data.Settings, pad.Project, p.choice(pad, kind.Lang)
 	p.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	program, about := p.find(lang.Of(kind.Lang), environ, root, settings.Programs[kind.Lang])
+	program, about := p.find(lang.Of(kind.Lang), environ, root, chosen)
 	if about.Problem != "" {
 		return errors.New(about.Problem)
 	}

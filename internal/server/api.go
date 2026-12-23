@@ -36,11 +36,11 @@ func (s *Server) routes() http.Handler {
 		},
 
 		"POST /api/pads": func(r *http.Request) (any, error) {
-			in, err := read[struct{ Kind, Project, Code string }](r)
+			in, err := read[pads.Draft](r)
 			if err != nil {
 				return nil, err
 			}
-			return s.pads.New(in.Kind, in.Project, in.Code)
+			return s.pads.New(in)
 		},
 		"PUT /api/pads/{id}": func(r *http.Request) (any, error) {
 			in, err := read[pads.Change](r)
@@ -67,6 +67,14 @@ func (s *Server) routes() http.Handler {
 		},
 
 		"GET /api/pads/{id}/program": func(r *http.Request) (any, error) { return s.pads.ProgramOf(r.PathValue("id")) },
+		"GET /api/pads/{id}/versions": func(r *http.Request) (any, error) { return s.pads.VersionsFor(r.PathValue("id")) },
+		"PUT /api/pads/{id}/program": func(r *http.Request) (any, error) {
+			in, err := read[struct{ For, Path string }](r)
+			if err != nil {
+				return nil, err
+			}
+			return nil, s.pads.Choose(r.PathValue("id"), in.For, in.Path)
+		},
 		"POST /api/pads/{id}/run": func(r *http.Request) (any, error) {
 			in, err := read[struct{ Code string }](r)
 			if err != nil {
