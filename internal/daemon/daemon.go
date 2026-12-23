@@ -26,13 +26,21 @@ func Run(ctx context.Context, version string, port int) error {
 		return err
 	}
 	// Someone who only looks whether a daemon is there holds the lock for a
-	// moment, and one that is stopping for a little longer
+	// moment, and one that is stopping for a little longer. But when a daemon is
+	// there to stay, give way at once: waiting on would mean taking over when
+	// that one is told to stop.
 	var release func()
+	there := 0
 	for end := time.Now().Add(2 * time.Second); ; time.Sleep(25 * time.Millisecond) {
 		if release, err = state.Lock(dir); err == nil {
 			break
 		}
-		if !errors.Is(err, state.ErrRunning) || time.Now().After(end) {
+		if in, _ := state.Running(dir); in != nil {
+			there++
+		} else {
+			there = 0
+		}
+		if !errors.Is(err, state.ErrRunning) || there == 4 || time.Now().After(end) {
 			return err
 		}
 	}

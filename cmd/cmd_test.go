@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 var binary string
@@ -133,6 +134,12 @@ func TestStartedAtOnce(t *testing.T) {
 	wg.Wait()
 	if s := c.status(); s.Status.Pads != 4 {
 		t.Errorf("%+v", s)
+	}
+	// One that came too late mustn't take over once the first has stopped
+	c.run("", "stop")
+	time.Sleep(200 * time.Millisecond)
+	if c.status().Running {
+		t.Error("it came back after it was stopped")
 	}
 }
 

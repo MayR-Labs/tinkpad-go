@@ -6,7 +6,7 @@
 #
 # Shared by every MayR Labs Go tool. Other ways to install:
 #   macOS, Linux: brew install mayr-labs/tap/tinkpad
-#   Windows:      scoop install mayr-labs/tinkpad  or  winget install MayRLabs.tinkpad
+#   Windows:      scoop install mayr-labs/tinkpad  or  winget install MayRLabs.Tinkpad
 #   With Go:      go install github.com/MayR-Labs/tinkpad-go/cmd/tinkpad@latest
 
 set -e

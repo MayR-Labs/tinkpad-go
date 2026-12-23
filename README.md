@@ -91,7 +91,7 @@ tinkpad js        # also javascript, php, python, dart
 | With | Run |
 |---|---|
 | **Homebrew** (macOS, Linux) | `brew install mayr-labs/tap/tinkpad` |
-| **winget** (Windows) | `winget install MayRLabs.tinkpad` |
+| **winget** (Windows) | `winget install MayRLabs.Tinkpad` |
 | **Go** 1.26+ | `go install github.com/MayR-Labs/tinkpad-go/cmd/tinkpad@latest` |
 
 With **Scoop** (Windows):

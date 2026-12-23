@@ -68,7 +68,7 @@ release:
 
     **Windows, with winget**
     ```powershell
-    winget install MayRLabs.tinkpad
+    winget install MayRLabs.Tinkpad
     ```
 
     **Linux, macOS or Git Bash, with the install script**
@@ -125,8 +125,8 @@ scoops:
     skip_upload: '{{ if index .Env "PACKAGE_REPOS_TOKEN" }}false{{ else }}true{{ end }}'
 
 winget:
-  - name: tinkpad
-    package_identifier: MayRLabs.tinkpad
+  - name: Tinkpad
+    package_identifier: MayRLabs.Tinkpad
     ids: [archives]
     publisher: MLabs Technologies Ltd
     publisher_url: https://opensource.mlabs.ng
@@ -135,7 +135,7 @@ winget:
     license: MIT
     license_url: https://github.com/MayR-Labs/tinkpad-go/blob/main/LICENSE
     release_notes_url: https://github.com/MayR-Labs/tinkpad-go/releases/tag/{{ .Tag }}
-    commit_msg_template: "New version: MayRLabs.tinkpad {{ .Version }}"
+    commit_msg_template: "New version: MayRLabs.Tinkpad {{ .Version }}"
     skip_upload: '{{ if index .Env "WINGET_TOKEN" }}false{{ else }}true{{ end }}'
     repository:
       owner: MayR-Labs
