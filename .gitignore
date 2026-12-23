@@ -31,3 +31,6 @@ Thumbs.db
 
 # web UI build tooling
 node_modules/
+
+# screenshots for review, with the demo projects they are taken from
+/screenshots/
