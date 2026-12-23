@@ -68,7 +68,8 @@ func pause(ctx context.Context) error {
 }
 
 // Start starts a daemon and waits until it answers. When two start at once,
-// one gives way and both callers end up with the other.
+// one gives way and both callers end up with the other. The caller whose daemon
+// gives way waits for that, or it could still come up after a `tinkpad stop`.
 func Start(ctx context.Context, port int) (*Client, error) {
 	dir, err := state.Dir()
 	if err != nil {
@@ -106,7 +107,7 @@ func Start(ctx context.Context, port int) (*Client, error) {
 		if err != nil && !errors.Is(err, state.ErrStarting) {
 			return nil, err
 		}
-		if in != nil {
+		if in != nil && in.PID == c.Process.Pid {
 			return client(*in), nil
 		}
 		if err := pause(ctx); err != nil {

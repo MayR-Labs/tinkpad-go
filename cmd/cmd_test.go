@@ -137,7 +137,7 @@ func TestStartedAtOnce(t *testing.T) {
 	}
 	// One that came too late mustn't take over once the first has stopped
 	c.run("", "stop")
-	time.Sleep(200 * time.Millisecond)
+	time.Sleep(500 * time.Millisecond)
 	if c.status().Running {
 		t.Error("it came back after it was stopped")
 	}

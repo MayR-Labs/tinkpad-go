@@ -25,24 +25,9 @@ func Run(ctx context.Context, version string, port int) error {
 	if err != nil {
 		return err
 	}
-	// Someone who only looks whether a daemon is there holds the lock for a
-	// moment, and one that is stopping for a little longer. But when a daemon is
-	// there to stay, give way at once: waiting on would mean taking over when
-	// that one is told to stop.
-	var release func()
-	there := 0
-	for end := time.Now().Add(2 * time.Second); ; time.Sleep(25 * time.Millisecond) {
-		if release, err = state.Lock(dir); err == nil {
-			break
-		}
-		if in, _ := state.Running(dir); in != nil {
-			there++
-		} else {
-			there = 0
-		}
-		if !errors.Is(err, state.ErrRunning) || there == 4 || time.Now().After(end) {
-			return err
-		}
+	release, err := takeOver(dir)
+	if err != nil {
+		return err
 	}
 	defer release()
 	state.Withdraw(dir) // what a crashed one left
@@ -74,4 +59,31 @@ func Run(ctx context.Context, version string, port int) error {
 	}
 	log.Print("Tinkpad stopped")
 	return nil
+}
+
+// takeOver takes the lock, or gives way to a daemon that has it.
+//
+// Someone who only looks whether a daemon is there holds the lock for a moment
+// too, and may do so next to the file of a daemon that crashed. So this tries
+// for a while, but gives way when a daemon turns out to be there to stay, and
+// never takes the place of one that was told to stop meanwhile.
+func takeOver(dir string) (release func(), err error) {
+	there, seen := 0, false
+	for end := time.Now().Add(2 * time.Second); ; time.Sleep(25 * time.Millisecond) {
+		if release, err = state.Lock(dir); err == nil {
+			if seen && !state.Announced(dir) { // it was alive, and took its file with it
+				release()
+				return nil, state.ErrRunning
+			}
+			return release, nil
+		}
+		if in, _ := state.Running(dir); in != nil {
+			there, seen = there+1, true
+		} else {
+			there = 0
+		}
+		if !errors.Is(err, state.ErrRunning) || there == 4 || time.Now().After(end) {
+			return nil, err
+		}
+	}
 }

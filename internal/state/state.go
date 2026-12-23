@@ -96,6 +96,12 @@ var ErrStarting = errors.New("Tinkpad is still starting")
 // Announce says how to reach this daemon; the caller holds the lock
 func Announce(dir string, in Instance) error { return Save(dir, instanceFile, in) }
 
+// Announced tells whether a daemon's file is there, be it running or crashed
+func Announced(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, instanceFile))
+	return err == nil
+}
+
 // Withdraw takes that back
 func Withdraw(dir string) { _ = os.Remove(filepath.Join(dir, instanceFile)) }
 
