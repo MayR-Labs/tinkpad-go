@@ -21,7 +21,7 @@ export function Start({ pad }) {
     <h1>What do you want to try?</h1>
     <div class="langs">${S.kinds.filter((k) => !k.project).map((k, i) => {
       const p = programs?.find((x) => x.lang === k.lang)
-      return html`<button type="button" key=${k.id} data-focus=${i === 0 || undefined} onClick=${() => pick(k.id)}><${Badge} kind=${k.id} big /><strong>${k.name}</strong><small class=${p?.problem ? 'off' : ''}>${!p ? '\u00a0' : p.missing ? 'Not installed' : p.problem ? 'Too old' : `${p.name === k.name ? '' : p.name + ' '}${p.version}`}</small></button>`
+      return html`<button type="button" key=${k.id} data-focus=${i === 0 || undefined} onClick=${() => pick(k.id)}><${Badge} kind=${k.id} big /><strong>${k.name}</strong><small class=${p?.problem ? 'off' : ''}>${!k.lang ? 'Try a pattern' : !p ? '\u00a0' : p.missing ? 'Not installed' : p.problem ? 'Too old' : `${p.name === k.name ? '' : p.name + ' '}${p.version}`}</small></button>`
     })}</div>
     <h2>Your projects</h2>
     ${S.projects.length ? html`<ul class="projects">${S.projects.map((p) => html`<li key=${p.id}><button type="button" class="main" onClick=${() => pick(p.kinds[0], p.id)}><${Badge} kind=${p.kinds[0]} /><span><strong class="cut">${p.name}</strong><small class="cut">${tilde(p.root)}</small></span></button>

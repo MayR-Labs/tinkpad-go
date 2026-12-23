@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 - **Warnings in every kind of project**, not only Laravel. A project whose settings say production, or whose database is on another computer, is marked, and Tinkpad asks before the first run. It looks again at every run, so a changed `.env` is noticed.
 - **The history keeps the output** and the language's version. Open an entry to see what it gave. The same code with another output gets an entry of its own, so two runs can be compared. A switch in Settings turns it off.
 - **Snippets.** Save a pad in the project, as a file in `.tinkpad/` that git can share with your team, or only for you. `Alt+S` lists them.
+- **A regex playground.** `tinkpad regex` tries a pattern on a text as you type, the way JavaScript, PHP, Python or Go does it, with groups, flags and replacements. It opens the pattern as code in any of them, and stops one that never ends.
 
 ## [0.3.0] - 2026-12-23
 

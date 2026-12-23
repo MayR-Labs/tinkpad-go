@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/MayR-Labs/tinkpad-go/internal/pads"
+	"github.com/MayR-Labs/tinkpad-go/internal/runner"
 )
 
 func (s *Server) routes() http.Handler {
@@ -94,6 +95,14 @@ func (s *Server) routes() http.Handler {
 			return s.pads.AddProject(in.Path)
 		},
 		"DELETE /api/projects/{id}": func(r *http.Request) (any, error) { return nil, s.pads.Forget(r.PathValue("id")) },
+
+		"POST /api/regex": func(r *http.Request) (any, error) {
+			in, err := read[runner.Regex](r)
+			if err != nil {
+				return nil, err
+			}
+			return s.pads.Regex(r.Context(), in)
+		},
 
 		"GET /api/snippets": func(r *http.Request) (any, error) { return s.pads.Snippets(r.URL.Query().Get("project")) },
 		"POST /api/snippets": func(r *http.Request) (any, error) {

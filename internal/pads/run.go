@@ -42,7 +42,7 @@ func (p *Pads) Run(id, code, agreed string) error {
 		return ErrNotFound
 	}
 	kind, ok := lang.KindOf(pad.Kind)
-	if !ok {
+	if !ok || kind.Lang == "" {
 		p.mu.Unlock()
 		return errors.New("choose a language first")
 	}

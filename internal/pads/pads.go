@@ -679,7 +679,7 @@ func (p *Pads) lists() message {
 		open = append(open, view(x))
 	}
 	for _, x := range slices.Backward(p.data.Closed) {
-		closed = append(closed, closedView{view(x), firstRunes(strings.TrimSpace(x.Code), 80)})
+		closed = append(closed, closedView{view(x), start(x)})
 	}
 	for _, x := range p.data.Projects {
 		projects = append(projects, projectView{x.Project, x.Opened, x.Programs, x.live})

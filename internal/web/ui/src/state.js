@@ -157,7 +157,7 @@ export const move = act((id, before) => {
 
 export const findProgram = act(async (id, again) => {
   const pad = padOf(id)
-  if (!pad?.kind || (S.programs[id] && !again)) return
+  if (!kindOf(pad?.kind)?.lang || (S.programs[id] && !again)) return
   S.programs[id] = { ...S.programs[id], loading: true }
   draw()
   try { S.programs[id] = await api(`/pads/${id}/program`) } catch (e) {
@@ -175,7 +175,7 @@ export const choose = act((id, where, path) => put(`/pads/${id}/program`, { for:
 const agreed = {}
 export const run = act(async (id = S.at) => {
   const pad = padOf(id)
-  if (!pad?.kind || S.runs[id]?.running) return
+  if (!kindOf(pad?.kind)?.lang || S.runs[id]?.running) return
   const project = projectOf(pad)
   try {
     await flush(id)

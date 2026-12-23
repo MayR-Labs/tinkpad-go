@@ -86,6 +86,9 @@ func (p *Pads) needs(id string) (needs, error) {
 	}
 	k, _ := lang.KindOf(pad.Kind)
 	l := lang.Of(k.Lang)
+	if l == nil && k.ID != "" {
+		return needs{}, fmt.Errorf("a %s pad needs no program", k.Name)
+	}
 	if l == nil {
 		return needs{}, errors.New("choose a language first")
 	}

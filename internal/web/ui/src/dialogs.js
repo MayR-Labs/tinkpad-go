@@ -5,6 +5,7 @@ import { api, del, post, put } from './api.js'
 import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say, tilde, code } from './state.js'
 import { replace } from './editor.js'
 import { Earlier } from './output.js'
+import { patternOf } from './regex.js'
 
 function Dialog({ title, children, foot, drawer, onClose = shut }) {
   const box = useRef(null)
@@ -123,7 +124,7 @@ function History() {
 
 // ---------- snippets ----------
 
-const folderOf = { laravel: '.laravel.php', django: '.django.py', javascript: '.js', node: '.js', php: '.php', python: '.py', dart: '.dart', go: '.go' }
+const folderOf = { laravel: '.laravel.php', django: '.django.py', javascript: '.js', node: '.js', php: '.php', python: '.py', dart: '.dart', go: '.go', regex: '.regex.json' }
 
 function Save({ pad }) {
   const project = projectOf(pad)
@@ -169,10 +170,11 @@ function Snippets() {
     if (kind !== s.kind && kind !== 'node') say(`It was saved in a ${kindOf(s.kind)?.name} project. Open it from one to use its models.`)
   }
   const here = (s) => { shut(); setTimeout(() => replace(s.code)); say('Undo brings your code back') }
-  const fits = (s) => { const [kind, id] = place(s); return pad?.kind === kind && (pad.project || '') === id }
+  // A regex pad has no single text to undo in, so its snippets open in a pad of their own
+  const fits = (s) => { const [kind, id] = place(s); return kind !== 'regex' && pad?.kind === kind && (pad.project || '') === id }
   const remove = (s, id) => open('confirm', { title: `Delete ${s.name}?`, text: id ? `The file .tinkpad/${s.file} is deleted from ${project.name}.` : 'It is deleted for good.', yes: 'Delete it', danger: true, run: act(async () => { await del(`/snippets/${encodeURIComponent(s.file)}?project=${id}`); open('snippets') }) })
   const Group = ({ title, list, id, empty }) => html`<h3>${title}</h3>${!list.length && html`<p class="muted small">${q ? 'Nothing matches.' : empty}</p>`}
-    ${list.map((s) => { const key = id + '/' + s.file, on = at === key; return html`<div key=${key} class=${cx('past', on && 'on')}><button type="button" class="main" aria-expanded=${on} onClick=${() => setAt(on ? null : key)}><${Badge} kind=${s.kind} /><span class="grow"><strong>${s.name}</strong><pre>${on ? s.code : s.code.trim().split('\n').slice(0, 2).join('\n')}</pre></span></button>
+    ${list.map((s) => { const key = id + '/' + s.file, on = at === key; return html`<div key=${key} class=${cx('past', on && 'on')}><button type="button" class="main" aria-expanded=${on} onClick=${() => setAt(on ? null : key)}><${Badge} kind=${s.kind} /><span class="grow"><strong>${s.name}</strong><pre>${s.kind === 'regex' ? patternOf(s.code) : on ? s.code : s.code.trim().split('\n').slice(0, 2).join('\n')}</pre></span></button>
       <div class="foot"><span class="sp"></span>${fits(s) && html`<button type="button" class="tiny" onClick=${() => here(s)}>Use here</button>`}<button type="button" class="tiny" onClick=${() => add(s)}>New pad</button><button type="button" class="tiny" aria-label=${`Delete ${s.name}`} title="Delete" onClick=${() => remove(s, id)}><${Icon} name="trash" /></button></div></div>` })}`
   return html`<${Dialog} drawer title="Snippets" foot=${pad?.kind && html`<span class="faint small">Opening one doesn’t run it</span><span class="sp"></span><button type="button" class="b s" onClick=${() => open('save', { pad })}><${Icon} name="mark" />Save this pad</button>`}>
     <div class="find"><${Icon} name="search" /><input class="in" data-focus aria-label="Search the snippets" placeholder="Search" value=${q} onInput=${(e) => setQ(e.target.value)} /></div>

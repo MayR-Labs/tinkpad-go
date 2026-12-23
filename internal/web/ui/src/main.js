@@ -5,6 +5,8 @@ import { S, onDraw, draw, start, show, menu, open, shut, newPad, closePad, reope
 import { mount, edit, mark, setWrap, focus } from './editor.js'
 import { Output } from './output.js'
 import { Start } from './start.js'
+import { Split } from './split.js'
+import { Regex } from './regex.js'
 import { Over, Menu, Toast } from './dialogs.js'
 import './style.css'
 
@@ -51,7 +53,7 @@ function kinds(e, pad) {
   const others = S.projects.filter((p) => p !== project).slice(0, 6)
   menu(e, [
     ...(project ? [...project.kinds.map((k) => item(k, project)), '-'] : []),
-    ...S.kinds.filter((k) => !k.project).map((k) => item(k.id)),
+    ...S.kinds.filter((k) => !k.project && k.lang).map((k) => item(k.id)),
     ...(others.length ? ['-', ...others.map((p) => item(p.kinds[0], p))] : []),
   ])
 }
@@ -91,23 +93,6 @@ function Editor({ pad }) {
   return html`<section class="pane code" aria-label="Code" ref=${box}></section>`
 }
 
-// Split has a divider that can be dragged, or moved with the arrow keys
-function Split({ children }) {
-  const box = useRef(null), [at, setAt] = useState(() => +localStorage.getItem('tinkpad-split') || 52)
-  const put = (v) => { v = Math.max(18, Math.min(82, v)); setAt(v); localStorage.setItem('tinkpad-split', v) }
-  const side = () => getComputedStyle(box.current).flexDirection === 'row'
-  const drag = (e) => {
-    e.preventDefault()
-    const el = e.currentTarget, r = box.current.getBoundingClientRect(), across = side()
-    el.setPointerCapture(e.pointerId)
-    const go = (m) => put(across ? ((m.clientX - r.left) / r.width) * 100 : ((m.clientY - r.top) / r.height) * 100)
-    const end = () => { el.removeEventListener('pointermove', go); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end) }
-    el.addEventListener('pointermove', go); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end)
-  }
-  const keys = (e) => { const d = { ArrowLeft: -3, ArrowUp: -3, ArrowRight: 3, ArrowDown: 3 }[e.key]; if (d) { e.preventDefault(); put(at + d) } }
-  return html`<div class=${cx('split', S.settings.layout)} ref=${box}><div class="half" style=${{ flexBasis: at + '%' }}>${children[0]}</div><div class="divide" role="separator" tabindex="0" aria-label="Size of the code" aria-valuenow=${Math.round(at)} aria-valuemin="18" aria-valuemax="82" onPointerDown=${drag} onDblClick=${() => put(52)} onKeyDown=${keys}></div><div class="half rest">${children[1]}</div></div>`
-}
-
 function Pad({ pad }) {
   const program = S.programs[pad.id]
   return html`<main><${Bar} pad=${pad} /><${Split}>${[html`<${Editor} pad=${pad} />`, program?.problem ? html`<section class="pane output"><${Missing} pad=${pad} program=${program} /></section>` : html`<${Output} pad=${pad} root=${projectOf(pad)?.root} />`]}<//></main>`
@@ -126,7 +111,7 @@ function App() {
   const pad = padOf()
   return html`<div class="app"><${Top} />
     ${S.offline && html`<div class="guard" role="status">Tinkpad stopped. <span>Run <code>tinkpad</code> in a terminal to start it again. What you type here isn’t saved until then.</span></div>`}
-    ${!pad?.kind ? html`<${Start} key=${pad?.id} pad=${pad} />` : html`<${Pad} pad=${pad} />`}</div>
+    ${!pad?.kind ? html`<${Start} key=${pad?.id} pad=${pad} />` : pad.kind === 'regex' ? html`<${Regex} key=${pad.id} pad=${pad} />` : html`<${Pad} pad=${pad} />`}</div>
     <${Over} /><${Menu} /><${Toast} />`
 }
 

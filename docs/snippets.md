@@ -18,6 +18,7 @@ A snippet is a plain file with the code in it, so you can read, review and edit 
 | `name.py`, `name.django.py` | Python, Django |
 | `name.dart` | Dart |
 | `name.go` | Go |
+| `name.regex.json` | [The regex playground](regex.md) |
 
 You can add such files by hand. Tinkpad adds `<?php` to the PHP ones for your editor, and leaves it out in the pad.
 

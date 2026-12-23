@@ -24,7 +24,7 @@ import (
 type Kind struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	Lang string `json:"lang"`
+	Lang string `json:"lang"` // empty for one that isn't a language
 	// Project kinds only make sense inside a project
 	Project bool `json:"project,omitempty"`
 }
@@ -39,6 +39,7 @@ var Kinds = []Kind{
 	{ID: "laravel", Name: "Laravel", Lang: "php", Project: true},
 	{ID: "django", Name: "Django", Lang: "python", Project: true},
 	{ID: "node", Name: "Node.js", Lang: "node", Project: true},
+	{ID: "regex", Name: "Regex"},
 }
 
 // KindOf finds a kind by its id
@@ -51,7 +52,7 @@ func KindOf(id string) (Kind, bool) {
 	return Kind{}, false
 }
 
-var aliases = map[string]string{"js": "javascript", "nodejs": "node", "py": "python", "python3": "python", "golang": "go"}
+var aliases = map[string]string{"js": "javascript", "nodejs": "node", "py": "python", "python3": "python", "golang": "go", "regexp": "regex"}
 
 // Parse reads what a person typed
 func Parse(s string) (Kind, bool) {

@@ -49,7 +49,7 @@ export const Mark = () => html`<svg class="mark" viewBox="0 0 32 32" aria-hidden
 const logos = ['javascript', 'node', 'php', 'laravel', 'python', 'django', 'dart', 'go']
 export const Badge = ({ kind, big }) => (logos.includes(kind)
   ? html`<img class=${cx('badge', big && 'big')} src=${`logos/${kind}.svg`} alt="" draggable=${false} />`
-  : html`<span class=${cx('badge none', big && 'big')} aria-hidden="true">?</span>`)
+  : html`<span class=${cx('badge none', kind === 'regex' && 're', big && 'big')} aria-hidden="true">${kind === 'regex' ? '.*' : '?'}</span>`)
 
 // hints show in an empty pad
 export const hints = {
