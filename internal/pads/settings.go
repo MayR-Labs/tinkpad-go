@@ -22,10 +22,12 @@ type Settings struct {
 	Timeout  int               `json:"timeout"` // seconds a run may take; 0 for no limit
 	Port     int               `json:"port"`    // 0 for the usual one
 	Programs map[string]string `json:"programs"`
+	// KeepOutput keeps what the runs in the history gave
+	KeepOutput bool `json:"keepOutput"`
 }
 
 func defaults() Settings {
-	return Settings{Theme: "system", Accent: "violet", Font: 14, Layout: "auto", Wrap: true, Timeout: 60, Programs: map[string]string{}}
+	return Settings{Theme: "system", Accent: "violet", Font: 14, Layout: "auto", Wrap: true, Timeout: 60, Programs: map[string]string{}, KeepOutput: true}
 }
 
 // fix puts values that make no sense back to the usual ones
@@ -89,6 +91,12 @@ func (p *Pads) Set(change json.RawMessage) (Settings, error) {
 		}
 	}
 	s.fix()
+	if p.data.Settings.KeepOutput && !s.KeepOutput {
+		for _, e := range p.history {
+			p.dropOutput(e)
+		}
+		p.later(historyFile)
+	}
 	p.data.Settings = s
 	p.later(padsFile)
 	p.tell(message{"t": "settings", "settings": s})

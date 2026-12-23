@@ -88,8 +88,10 @@ type Pads struct {
 // itself was started with.
 func Load(dir string, environ []string) (*Pads, error) {
 	p := &Pads{dir: dir, scratch: filepath.Join(dir, "scratch"), envs: map[string][]string{}, runs: map[string]*activity{}, pages: map[*Page]bool{}, dirty: map[string]bool{}}
-	if err := os.MkdirAll(p.scratch, 0o700); err != nil {
-		return nil, err
+	for _, d := range []string{p.scratch, filepath.Join(dir, outputDir)} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return nil, err
+		}
 	}
 	p.data.Settings = defaults()
 	for name, v := range map[string]any{padsFile: &p.data, historyFile: &p.history} {
@@ -106,6 +108,7 @@ func Load(dir string, environ []string) (*Pads, error) {
 		}
 	}
 	p.data.Settings.fix()
+	p.tidy()
 	p.data.Env = env.Basic(environ)
 	return p, nil
 }

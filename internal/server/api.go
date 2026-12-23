@@ -96,6 +96,7 @@ func (s *Server) routes() http.Handler {
 		"DELETE /api/projects/{id}": func(r *http.Request) (any, error) { return nil, s.pads.Forget(r.PathValue("id")) },
 
 		"GET /api/history":         func(*http.Request) (any, error) { return s.pads.History(), nil },
+		"GET /api/history/{id}":    func(r *http.Request) (any, error) { return s.pads.OutputOf(r.PathValue("id")) },
 		"DELETE /api/history":      func(*http.Request) (any, error) { return nil, s.pads.Unrecord("") },
 		"DELETE /api/history/{id}": func(r *http.Request) (any, error) { return nil, s.pads.Unrecord(r.PathValue("id")) },
 		"PUT /api/settings": func(r *http.Request) (any, error) {

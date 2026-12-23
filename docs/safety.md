@@ -46,4 +46,7 @@ Tinkpad stays running after you close the shell that started it, so it is carefu
 
 ## What is kept on disk
 
-Your pads, the code of the last 200 runs, the list of projects and your settings, in a [folder only you can read](commands.md#where-things-are-kept). Output isn't kept. You can delete the history, or parts of it, in the history panel.
+Your pads, the last 200 runs with their code and output, the list of projects and your settings, in a [folder only you can read](commands.md#where-things-are-kept).
+
+- Output can hold private data, such as rows of a database. Up to 256 KB of each run is kept. Turn off **Keep output in the history** in Settings to keep none, which also deletes what was kept.
+- You can delete the history, or parts of it, in the history panel. The output goes with it.

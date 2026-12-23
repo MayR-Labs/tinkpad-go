@@ -1,6 +1,8 @@
 // What a run gave: text, values, errors and queries
 import { useState, useEffect, useLayoutEffect, useRef } from 'preact/hooks'
 import { memo } from 'preact/compat'
+import { createContext } from 'preact'
+import { useContext } from 'preact/hooks'
 import { html, cx, Icon, plural, took } from './lib.js'
 import { S, draw, copy, clear } from './state.js'
 import { goTo } from './editor.js'
@@ -50,6 +52,11 @@ function parts(text) {
   }
 }
 const Text = memo(({ text, stream }) => html`<span class=${stream === 'stderr' ? 'bad' : undefined}>${parts(text)}</span>`)
+
+// Line is a link to a line of the pad, or only its number when the output is
+// of an earlier run, whose code isn't in the editor
+const Past = createContext(false)
+const Line = ({ n, col, tiny }) => (useContext(Past) ? html`<span class="faint small">line ${n}</span>` : html`<button type="button" class=${tiny ? 'tiny' : 'link'} onClick=${() => goTo(n, col)}>line ${n}</button>`)
 
 // ---------- values ----------
 
@@ -109,7 +116,7 @@ const Value = memo(({ data }) => {
   const [table, setTable] = useState(!!t && t.rows.length > 1 && t.rows.every(([, r]) => [...r.values()].every((v) => !has(v))))
   const label = data.label === 'dump' || !data.label ? '' : data.label
   return html`<div class="value">
-    <div class="tools">${data.line && html`<button type="button" class="tiny" onClick=${() => goTo(data.line)}>line ${data.line}</button>`}${label && html`<span class="faint small">${label}</span>`}
+    <div class="tools">${data.line && html`<${Line} n=${data.line} tiny />`}${label && html`<span class="faint small">${label}</span>`}
       ${t && html`<button type="button" class="tiny" aria-pressed=${table} onClick=${() => setTable(!table)}>${table ? 'Tree' : 'Table'}</button>`}
       <button type="button" class="tiny" aria-label="Copy the value" title="Copy" onClick=${() => copy(!has(n) && n.k === 'str' ? n.v : plain(n), 'Copied the value')}><${Icon} name="copy" /></button></div>
     ${table && t ? html`<${Table} t=${t} n=${n} />` : n.k === 'str' && !n.c && n.v.includes('\n') ? html`<pre class="out v-str">${n.v}</pre>` : html`<${Tree} n=${n} open=${true} />`}
@@ -119,13 +126,13 @@ const Value = memo(({ data }) => {
 // ---------- errors ----------
 
 const short = (file, root) => (root && file.startsWith(root) ? file.slice(root.length + 1) : file)
-const Frame = ({ f, root }) => html`<li>${f.pad ? html`<button type="button" class="link" onClick=${() => goTo(f.line, f.col)}>line ${f.line}</button>` : html`<span class="wrap">${short(f.file, root)}${f.line ? ':' + f.line : ''}</span>`}${f.fn && html` <span class="faint">${f.fn}</span>`}</li>`
+const Frame = ({ f, root }) => html`<li>${f.pad ? html`<${Line} n=${f.line} col=${f.col} />` : html`<span class="wrap">${short(f.file, root)}${f.line ? ':' + f.line : ''}</span>`}${f.fn && html` <span class="faint">${f.fn}</span>`}</li>`
 
 const Wrong = memo(({ data, root }) => {
   const [all, setAll] = useState(false)
   const trace = data.trace || [], own = trace.find((f) => f.pad), first = trace[0]
   return html`<div class=${cx('wrong', data.mild && 'mild')} role=${data.mild ? undefined : 'alert'}>
-    <div><strong>${data.type}</strong>${own && html`<button type="button" class="link" onClick=${() => goTo(own.line, own.col)}>line ${own.line}</button>`}</div>
+    <div><strong>${data.type}</strong>${own && html`<${Line} n=${own.line} col=${own.col} />`}</div>
     ${data.message && html`<pre>${data.message}</pre>`}
     ${data.value && html`<${Tree} n=${data.value} open=${true} />`}
     ${data.cause && html`<p class="small">Caused by ${data.cause}</p>`}
@@ -164,6 +171,33 @@ const early = (list) => {
   return i
 }
 
+// visible leaves out what isn't shown in the order it came
+function visible(events) {
+  const shown = events.filter((e) => e.t !== 'query' && e.t !== 'end'), last = shown[shown.length - 1]
+  // null after something was printed says nothing: most calls give it back
+  return last?.t === 'value' && last.data.value.k === 'nil' && !last.data.label && shown.length > 1 ? shown.slice(0, -1) : shown
+}
+const textOf = (shown) => shown.map((e) => (e.t === 'out' ? e.text.replace(/\x1b\[[\d;]*[A-Za-z]/g, '') : e.t === 'value' ? plain(e.data.value) + '\n' : `${e.data.type}: ${e.data.message}\n`)).join('')
+
+function Blocks({ shown, left = 0, id, root }) {
+  // Text that follows text belongs together: a piece can end inside a line
+  const blocks = []
+  shown.slice(left).forEach((e, i) => { const b = blocks[blocks.length - 1]; e.t === 'out' && b?.out ? b.out.push(e) : blocks.push(e.t === 'out' ? { out: [e], key: left + i } : { e, key: id + ':' + (left + i) }) })
+  return blocks.map(({ out, e, key }) => out ? html`<pre class="out" key=${key}>${out.map((o, i) => html`<${Text} key=${i} text=${o.text} stream=${o.stream} />`)}</pre>` : e.t === 'value' ? html`<${Value} key=${key} data=${e.data} />` : e.t === 'error' ? html`<${Wrong} key=${key} data=${e.data} root=${root} />` : null)
+}
+
+// Earlier is what a run in the history gave
+export function Earlier({ id, kept, root }) {
+  const shown = visible(kept.events), queries = kept.events.filter((e) => e.t === 'query'), end = kept.events.find((e) => e.t === 'end')
+  return html`<${Past.Provider} value=${true}><div class="earlier">
+    <${Blocks} shown=${shown} id=${id} root=${root} />
+    ${!shown.length && html`<p class="muted small">${end?.reason === 'failed' ? `It ended with exit code ${end.code}.` : 'It printed nothing.'}</p>`}
+    ${kept.cut && html`<p class="faint small">Only the beginning was kept.</p>`}
+    ${queries.length > 0 && html`<${Queries} list=${queries} />`}
+    ${shown.length > 0 && html`<div><button type="button" class="tiny" onClick=${() => copy(textOf(shown), 'Copied the output')}>Copy the output</button></div>`}
+  </div><//>`
+}
+
 export function Output({ pad, root }) {
   const r = S.runs[pad.id], box = useRef(null), low = useRef(true)
   const [all, setAll] = useState(0)
@@ -181,29 +215,22 @@ export function Output({ pad, root }) {
   })
   if (!r) return html`<section class="pane output" aria-label="Output"><div class="bar"><h2>Output</h2></div><div class="blank"><p class="muted">Press <kbd>${navigator.platform.startsWith('Mac') ? '⌘ Return' : 'Ctrl+Enter'}</kbd> to run.<br />The last line’s value shows here, so you don’t have to print it.</p></div></section>`
   const end = r.events.find((e) => e.t === 'end'), queries = r.events.filter((e) => e.t === 'query')
-  let shown = r.events.filter((e) => e.t !== 'query' && e.t !== 'end')
-  // null after something was printed says nothing: most calls give it back
-  const last = shown[shown.length - 1]
-  if (last?.t === 'value' && last.data.value.k === 'nil' && !last.data.label && shown.length > 1) shown = shown.slice(0, -1)
+  const shown = visible(r.events)
   const left = all === r.id ? 0 : early(shown)
   const [kind, word] = ends[end?.reason] || []
   const onQueries = r.tab === 'sql' && queries.length > 0
-  // Text that follows text belongs together: a piece can end inside a line
-  const blocks = []
-  shown.slice(left).forEach((e, i) => { const b = blocks[blocks.length - 1]; e.t === 'out' && b?.out ? b.out.push(e) : blocks.push(e.t === 'out' ? { out: [e], key: left + i } : { e, key: r.id + ':' + (left + i) }) })
-  const text = () => shown.map((e) => (e.t === 'out' ? e.text.replace(/\x1b\[[\d;]*[A-Za-z]/g, '') : e.t === 'value' ? plain(e.data.value) + '\n' : `${e.data.type}: ${e.data.message}\n`)).join('')
   return html`<section class="pane output" aria-label="Output">
     <div class="bar">
       ${queries.length ? html`<div class="seg" role="group" aria-label="Show"><button type="button" class=${cx(!onQueries && 'on')} aria-pressed=${!onQueries} onClick=${() => { r.tab = 'out'; draw() }}>Output</button><button type="button" class=${cx(onQueries && 'on')} aria-pressed=${onQueries} onClick=${() => { r.tab = 'sql'; draw() }}>Queries ${queries.length}</button></div>` : html`<h2>Output</h2>`}
       <span role="status" class=${cx('pill', r.running ? 'ac' : kind)}>${r.running ? html`<i class="spin"></i><${Clock} since=${r.began} />` : html`${word}${end?.ms ? ` in ${took(end.ms)}` : ''}`}</span>
       <span class="sp"></span>
-      <button type="button" class="b s q only" aria-label="Copy the output" title="Copy the output" disabled=${!shown.length} onClick=${() => copy(text(), 'Copied the output')}><${Icon} name="copy" /></button>
+      <button type="button" class="b s q only" aria-label="Copy the output" title="Copy the output" disabled=${!shown.length} onClick=${() => copy(textOf(shown), 'Copied the output')}><${Icon} name="copy" /></button>
       <button type="button" class="b s q only" aria-label="Clear the output" title="Clear" disabled=${r.running} onClick=${() => clear(pad.id)}><${Icon} name="trash" /></button>
     </div>
     <div class="flow" ref=${box} tabindex="0" onScroll=${(e) => { const el = e.currentTarget; if (r.running && Math.abs(el.scrollTop - put.current) > 1) low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}>
       ${onQueries ? html`<${Queries} list=${queries} />` : html`
         ${left > 0 && html`<p class="small"><button type="button" class="link" onClick=${() => setAll(r.id)}>Show what came before</button></p>`}
-        ${blocks.map(({ out, e, key }) => out ? html`<pre class="out" key=${key}>${out.map((o, i) => html`<${Text} key=${i} text=${o.text} stream=${o.stream} />`)}</pre>` : e.t === 'value' ? html`<${Value} key=${key} data=${e.data} />` : e.t === 'error' ? html`<${Wrong} key=${key} data=${e.data} root=${root} />` : null)}
+        <${Blocks} shown=${shown} left=${left} id=${r.id} root=${root} />
         ${end && !shown.length && end.reason === 'done' && html`<p class="muted">It ran, and printed nothing.</p>`}
         ${end?.reason === 'failed' && !shown.some((e) => e.t === 'error' && !e.data.mild) && html`<div class="note bad"><${Icon} name="alert" /><span>It ended with exit code ${end.code}.</span></div>`}
         ${end?.reason === 'timeout' && html`<div class="note warn"><${Icon} name="alert" /><span>It ran for ${took(S.settings.timeout * 1000)} and was stopped. You can change the limit in Settings.</span></div>`}

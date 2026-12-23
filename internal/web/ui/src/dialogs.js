@@ -4,6 +4,7 @@ import { html, cx, Icon, Badge, mod, alt, day, clock, took } from './lib.js'
 import { api, del, post, put } from './api.js'
 import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say, tilde } from './state.js'
 import { replace } from './editor.js'
+import { Earlier } from './output.js'
 
 function Dialog({ title, children, foot, drawer, onClose = shut }) {
   const box = useRef(null)
@@ -74,6 +75,7 @@ function Settings() {
     <${Row} label="Output"><${Seg} label="Where the output is" value=${s.layout} options=${[['auto', 'Automatic'], ['side', 'Beside'], ['below', 'Below']]} onChange=${(layout) => set({ layout })} /><//>
     <${Row} label="Wrap long lines"><button type="button" class=${cx('switch', s.wrap && 'on')} role="switch" aria-checked=${s.wrap} aria-label="Wrap long lines" onClick=${() => set({ wrap: !s.wrap })}></button><//>
     <${Row} label="Stop code after"><select class="in" aria-label="Stop code after" value=${String(s.timeout)} onChange=${(e) => set({ timeout: +e.target.value })}>${[[10, '10 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes'], [1800, '30 minutes'], [0, 'Never'], ...([10, 30, 60, 300, 1800, 0].includes(s.timeout) ? [] : [[s.timeout, took(s.timeout * 1000)]])].map(([v, l]) => html`<option key=${v} value=${String(v)}>${l}</option>`)}</select><//>
+    <${Row} label="Keep output in the history" note="Up to 256 KB of each run, on this computer"><button type="button" class=${cx('switch', s.keepOutput && 'on')} role="switch" aria-checked=${s.keepOutput} aria-label="Keep output in the history" onClick=${() => (s.keepOutput ? open('confirm', { title: 'Stop keeping output?', text: 'What earlier runs gave is deleted from the history. Their code stays.', yes: 'Delete it', danger: true, run: () => set({ keepOutput: false }) }) : set({ keepOutput: true }))}></button><//>
     <h3>Programs</h3><p class="muted small">Tinkpad finds these by itself. To use another version in every pad, write its whole path. A pad or a project can have its own: click the version above the code.</p>
     ${programs.map((p) => html`<${Program} key=${p.lang} p=${p} />`)}
     <h3>Keys</h3><dl class="keys">${[[mod + 'Enter', 'Run'], [mod + '.', 'Stop'], [mod + '/', 'Comment'], [mod + 'F', 'Find in the code'], [alt + 'N', 'New pad'], [alt + 'W', 'Close the pad'], [alt + 'R', 'Reopen the last one closed'], [alt + '1 to 9', 'Go to a pad'], [alt + 'H', 'History']].map(([k, l]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${l}</dd></div>`)}</dl>
@@ -81,6 +83,14 @@ function Settings() {
 }
 
 // ---------- history ----------
+
+// What an entry gave is asked for when it is opened
+function Given({ e }) {
+  const [kept, setKept] = useState(null)
+  useEffect(() => { api(`/history/${e.id}`).then(setKept, () => setKept({ events: [], gone: true })) }, [e.id])
+  if (!kept || kept.gone) return kept && html`<p class="faint small">Its output is gone.</p>`
+  return html`<${Earlier} id=${e.id} kept=${kept} root=${S.projects.find((p) => p.id === e.project)?.root} />`
+}
 
 function History() {
   const [list, setList] = useState(null), [q, setQ] = useState(''), [at, setAt] = useState(null)
@@ -104,7 +114,8 @@ function History() {
       const d = day(e.at), head = d !== last
       last = d
       return html`${head && html`<h3 key=${d}>${d}</h3>`}<div key=${e.id} class=${cx('past', at === e.id && 'on')}><button type="button" class="main" aria-expanded=${at === e.id} onClick=${() => setAt(at === e.id ? null : e.id)}><${Badge} kind=${e.kind} /><pre>${at === e.id ? e.code : e.code.trim().split('\n').slice(0, 3).join('\n')}</pre></button>
-        <div class="foot"><span class="faint small cut">${clock(e.at)}, ${e.reason === 'done' ? took(e.ms) : { failed: 'failed', stopped: 'stopped', timeout: 'out of time', output: 'stopped' }[e.reason]}${e.projectName ? `, in ${e.projectName}` : `, ${kindOf(e.kind)?.name}`}</span><span class="sp"></span>
+        ${at === e.id && e.output && html`<${Given} e=${e} />`}
+        <div class="foot"><span class="faint small cut">${clock(e.at)}, ${e.reason === 'done' ? took(e.ms) : { failed: 'failed', stopped: 'stopped', timeout: 'out of time', output: 'stopped' }[e.reason]}${e.version ? `, ${e.version}` : ''}${e.projectName ? `, in ${e.projectName}` : `, ${kindOf(e.kind)?.name}`}</span><span class="sp"></span>
           ${pad?.kind === e.kind && (pad.project || '') === (e.project || '') && html`<button type="button" class="tiny" onClick=${() => here(e)}>Use here</button>`}<button type="button" class="tiny" onClick=${() => use(e)}>New pad</button><button type="button" class="tiny" aria-label="Delete" title="Delete" onClick=${() => remove(e)}><${Icon} name="trash" /></button></div></div>`
     })}
   <//>`

@@ -2,10 +2,8 @@ package pads
 
 import (
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/MayR-Labs/tinkpad-go/internal/detect"
@@ -83,7 +81,9 @@ func (p *Pads) Run(id, code, agreed string) error {
 	a := &activity{id: p.lastRun, began: time.Now()}
 	spec := runner.Spec{Kind: kind, Code: code, Program: program, Root: root, Dir: p.scratch, Env: environ, Timeout: time.Duration(settings.Timeout) * time.Second}
 	// The first event needs the lock this holds, so none can come before a.run is set
-	run, err := runner.Start(spec, func(e runner.Event) { p.happened(id, a, e, kind.ID, project, code) })
+	run, err := runner.Start(spec, func(e runner.Event) {
+		p.happened(id, a, e, Entry{Kind: kind.ID, Project: project, Code: code, Version: program.Version})
+	})
 	if err != nil {
 		return err
 	}
@@ -94,7 +94,7 @@ func (p *Pads) Run(id, code, agreed string) error {
 	return nil
 }
 
-func (p *Pads) happened(id string, a *activity, e runner.Event, kind, project, code string) {
+func (p *Pads) happened(id string, a *activity, e runner.Event, entry Entry) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if n := len(a.events); n > 0 && e.T == "out" && a.events[n-1].T == "out" && a.events[n-1].Stream == e.Stream && len(a.events[n-1].Text) < 64<<10 {
@@ -104,7 +104,8 @@ func (p *Pads) happened(id string, a *activity, e runner.Event, kind, project, c
 	}
 	if e.T == "end" {
 		a.run = nil
-		p.record(&Entry{ID: newID(), Kind: kind, Project: project, Code: code, At: a.began, Millis: e.Millis, Reason: e.Reason})
+		entry.ID, entry.At, entry.Millis, entry.Reason = newID(), a.began, e.Millis, e.Reason
+		p.record(&entry, a.events)
 	}
 	if p.runs[id] == a { // not closed since
 		p.tell(message{"t": "event", "pad": id, "run": a.id, "event": e})
@@ -134,64 +135,5 @@ func (p *Pads) Clear(id string) error {
 		delete(p.runs, id)
 		p.tell(message{"t": "cleared", "pad": id})
 	}
-	return nil
-}
-
-// ---------- history ----------
-
-const (
-	maxHistory = 200
-	maxEntry   = 256 << 10
-)
-
-// Entry is a run in the history
-type Entry struct {
-	ID          string    `json:"id"`
-	Kind        string    `json:"kind"`
-	Project     string    `json:"project,omitempty"`
-	ProjectName string    `json:"projectName,omitempty"`
-	Code        string    `json:"code"`
-	At          time.Time `json:"at"`
-	Millis      int64     `json:"ms"`
-	Reason      string    `json:"reason"`
-}
-
-// record keeps a run. The same code again takes the place of the last entry.
-func (p *Pads) record(e *Entry) {
-	if strings.TrimSpace(e.Code) == "" || len(e.Code) > maxEntry {
-		return
-	}
-	if proj := p.project(e.Project); proj != nil {
-		e.ProjectName = proj.Name
-	}
-	p.history = slices.DeleteFunc(p.history, func(x *Entry) bool { return x.Code == e.Code && x.Kind == e.Kind && x.Project == e.Project })
-	p.history = append(p.history, e)
-	if n := len(p.history); n > maxHistory {
-		p.history = slices.Delete(p.history, 0, n-maxHistory)
-	}
-	p.later(historyFile)
-}
-
-// History lists the runs, the latest first
-func (p *Pads) History() []Entry {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	out := []Entry{}
-	for _, e := range slices.Backward(p.history) {
-		out = append(out, *e)
-	}
-	return out
-}
-
-// Unrecord deletes one entry, or all of them when id is empty
-func (p *Pads) Unrecord(id string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	n := len(p.history)
-	p.history = slices.DeleteFunc(p.history, func(x *Entry) bool { return id == "" || x.ID == id })
-	if id != "" && len(p.history) == n {
-		return fmt.Errorf("that entry: %w", ErrNotFound)
-	}
-	p.later(historyFile)
 	return nil
 }
