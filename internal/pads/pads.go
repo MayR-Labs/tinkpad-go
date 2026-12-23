@@ -20,6 +20,7 @@ import (
 	"github.com/MayR-Labs/tinkpad-go/internal/detect"
 	"github.com/MayR-Labs/tinkpad-go/internal/env"
 	"github.com/MayR-Labs/tinkpad-go/internal/lang"
+	"github.com/MayR-Labs/tinkpad-go/internal/runner"
 	"github.com/MayR-Labs/tinkpad-go/internal/state"
 )
 
@@ -116,19 +117,19 @@ func Load(dir string, environ []string) (*Pads, error) {
 // Close stops what runs and saves
 func (p *Pads) Close() {
 	p.mu.Lock()
-	active := []*activity{}
+	active := []*runner.Run{} // not the activities: a run that ends takes itself out of its own
 	for _, a := range p.runs {
 		if a.run != nil {
-			active = append(active, a)
+			active = append(active, a.run)
 		}
 	}
 	p.mu.Unlock()
-	for _, a := range active {
-		a.run.Stop()
+	for _, run := range active {
+		run.Stop()
 	}
-	for _, a := range active {
+	for _, run := range active {
 		select {
-		case <-a.run.Done():
+		case <-run.Done():
 		case <-time.After(5 * time.Second):
 		}
 	}

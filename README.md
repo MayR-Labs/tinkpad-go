@@ -4,7 +4,7 @@
 
 <sub>Made by [MLabs](https://opensource.mlabs.ng) · free and open source</sub>
 
-**Tinkpad** is a scratchpad for code, in your browser. Write a few lines of JavaScript, PHP, Python or Dart, press run, and see what the last line gives. Start it inside a Laravel, Django or Node.js project and your code can use the project's models and packages.
+**Tinkpad** is a scratchpad for code, in your browser. Write a few lines of JavaScript, PHP, Python, Dart or Go, press run, and see what the last line gives. Start it inside a Laravel, Django or Node.js project and your code can use the project's models and packages.
 
 ```bash
 cd ~/code/shop && tinkpad   # a pad inside this project
@@ -29,12 +29,15 @@ tinkpad stop                # when you are done
 
 ## ✨ Why Tinkpad?
 
-- **🧠 It knows your project.** In a Laravel project the app is started first, so `User::first()` works, without `use`. The same goes for Django models. In Node.js, PHP, Python and Dart projects your own files and packages can be imported.
+- **🧠 It knows your project.** In a Laravel project the app is started first, so `User::first()` works, without `use`. The same goes for Django models. In Node.js, PHP, Python, Dart and Go projects your own files and packages can be imported.
 - **👀 The last line is shown.** No need to print it. Lists of records become a table, promises are awaited, and long values open and close.
 - **🔎 Database queries** of Laravel and Django pads are listed with their time, with a note when one repeats.
-- **🧰 Your own languages.** Tinkpad uses the programs on your computer, including a project's virtual environment and version managers such as nvm and Herd. If one is missing it tells you how to install it.
+- **🧰 Your own languages.** Tinkpad uses the programs on your computer, including a project's virtual environment and version managers such as nvm and Herd. With several versions of one, choose which a pad or a project uses. If one is missing it tells you how to install it.
 - **🗂️ One Tinkpad, many pads.** It runs in the background. Running `tinkpad` in another project adds a pad to the tab you have open.
-- **💾 Nothing gets lost.** Pads save themselves, a closed one can be reopened, and the last 200 runs are in the history.
+- **💾 Nothing gets lost.** Pads save themselves, a closed one can be reopened, and the last 200 runs are in the history with their output.
+- **🔖 Snippets** keep the code you want again, for you or as files in the project that your team shares through git.
+- **🧩 A regex playground** tries patterns as you type, the way JavaScript, PHP, Python or Go does it.
+- **🚨 A warning before production.** A project that looks live, or whose database is on another computer, is marked, and Tinkpad asks before the first run.
 - **🛑 It can be stopped.** A stop button, a time limit and an output limit, for the loop that never ends.
 - **📦 One small program.** No Docker, no account, nothing sent anywhere. It runs on macOS, Linux and Windows.
 
@@ -79,7 +82,8 @@ User::latest()->take(5)->get()
 Outside a project, Tinkpad asks which language you want. Or name one:
 
 ```bash
-tinkpad js        # also javascript, php, python, dart
+tinkpad js        # also javascript, php, python, dart, go
+tinkpad regex     # the regex playground
 ```
 
 ---
@@ -145,8 +149,9 @@ tinkpad doctor      # which languages it found, and how to install the others
 | **PHP** | PHP 7.4+ | No `<?php` and no last semicolon needed. `dump()` and `dd()` always work. |
 | **Python** | Python 3.8+ | `await` works at the top level. |
 | **Dart** | Dart 3.0+ | No `main()` needed. `dart:async`, `convert`, `io` and `math` are imported for you. |
+| **Go** | Go 1.21+ | No `package`, `main()` or imports of the standard library needed. |
 
-More in [docs/languages.md](docs/languages.md).
+Click the version above the code to use another one you have. More in [docs/languages.md](docs/languages.md). For patterns there is a [regex playground](docs/regex.md).
 
 ---
 
@@ -159,13 +164,14 @@ Tinkpad looks in the folder you run it from, and the folders above it:
 | `artisan` and `bootstrap/app.php` | **Laravel**: the app is started, and models, facades and helpers work without `use` |
 | `manage.py` | **Django**: set up with your settings, and models are there without importing them |
 | `pubspec.yaml` | **Dart**: `package:` imports of the project and its packages |
+| `go.mod` | **Go**: with the module's packages, `internal` ones too |
 | `composer.json` | **PHP**: with the project's autoloader |
 | `pyproject.toml`, `requirements.txt`, `.venv`… | **Python**: with the project's virtual environment |
 | `package.json` | **Node.js**: with the project's files and `node_modules` |
 
 A project can be several of these; choose another in the pad. `tinkpad --plain` leaves the project out.
 
-Your code runs for real, on the project's real database. When a Laravel project's `.env` says `APP_ENV=production`, the pad says so and asks before the first run.
+Your code runs for real, on the project's real database. When its settings say production, or its database is on another computer, the pad says so and asks before the first run. This is a help, not a guarantee: [what it looks at](docs/safety.md#projects-that-look-live).
 
 ---
 
@@ -178,8 +184,9 @@ Your code runs for real, on the project's real database. When a Laravel project'
 | `Alt+N`, `Alt+W`, `Alt+R` | New pad, close it, reopen the last one closed |
 | `Alt+1` to `Alt+9` | Go to a pad |
 | `Alt+H` | History |
+| `Alt+S` | Snippets |
 
-On a Mac, `Alt` is `Option`. Double-click a tab to rename it, and drag tabs to reorder them. Settings has the theme, six colours, the text size, where the output goes, the time limit (one minute unless you change it) and which program runs each language.
+On a Mac, `Alt` is `Option`. Double-click a tab to rename it, and drag tabs to reorder them. The bookmark above the code saves a [snippet](docs/snippets.md). Settings has the theme, six colours, the text size, where the output goes, the time limit (one minute unless you change it) and which program runs each language.
 
 <p align="center"><img src="https://raw.githubusercontent.com/MayR-Labs/tinkpad-go/main/docs/assets/screenshots/history.png" alt="The history in dark mode: earlier runs with their code, time and project" width="860"></p>
 
@@ -190,7 +197,8 @@ On a Mac, `Alt` is `Option`. Double-click a tab to rename it, and drag tabs to r
 | Command | What it does |
 | :-- | :-- |
 | `tinkpad` | Open a pad for this folder's project, or one that asks for a language |
-| `tinkpad <language>` | Open a pad for `javascript`, `php`, `python`, `dart`, `laravel`, `django` or `node` |
+| `tinkpad <language>` | Open a pad for `javascript`, `php`, `python`, `dart`, `go`, `laravel`, `django` or `node` |
+| `tinkpad regex` | Open the regex playground |
 | `tinkpad stop` | Stop Tinkpad and what it is running. `kill`, `close`, `quit` and `end` do the same |
 | `tinkpad status` | Show whether it is running, and where |
 | `tinkpad doctor` | Show which languages are installed, and how to install the others |

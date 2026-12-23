@@ -97,7 +97,7 @@ homebrew_casks:
       token: '{{ .Env.PACKAGE_REPOS_TOKEN }}'
     directory: Casks
     homepage: https://opensource.mlabs.ng/packages/tinkpad
-    description: "A code scratchpad in your browser for JavaScript, PHP, Python and Dart, inside your Laravel, Django and Node projects."
+    description: "A code scratchpad in your browser for JavaScript, PHP, Python, Dart and Go, inside your Laravel, Django and Node projects."
     license: MIT
     commit_msg_template: "tinkpad {{ .Tag }}"
     skip_upload: '{{ if index .Env "PACKAGE_REPOS_TOKEN" }}false{{ else }}true{{ end }}'
@@ -119,7 +119,7 @@ scoops:
       token: '{{ .Env.PACKAGE_REPOS_TOKEN }}'
     directory: bucket
     homepage: https://opensource.mlabs.ng/packages/tinkpad
-    description: "A code scratchpad in your browser for JavaScript, PHP, Python and Dart, inside your Laravel, Django and Node projects."
+    description: "A code scratchpad in your browser for JavaScript, PHP, Python, Dart and Go, inside your Laravel, Django and Node projects."
     license: MIT
     commit_msg_template: "tinkpad {{ .Tag }}"
     skip_upload: '{{ if index .Env "PACKAGE_REPOS_TOKEN" }}false{{ else }}true{{ end }}'
@@ -130,7 +130,7 @@ winget:
     ids: [archives]
     publisher: MLabs Technologies Ltd
     publisher_url: https://opensource.mlabs.ng
-    short_description: "A code scratchpad in your browser for JavaScript, PHP, Python and Dart, inside your Laravel, Django and Node projects."
+    short_description: "A code scratchpad in your browser for JavaScript, PHP, Python, Dart and Go, inside your Laravel, Django and Node projects."
     homepage: https://opensource.mlabs.ng/packages/tinkpad
     license: MIT
     license_url: https://github.com/MayR-Labs/tinkpad-go/blob/main/LICENSE

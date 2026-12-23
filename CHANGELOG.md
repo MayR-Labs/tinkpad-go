@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
 - **Snippets.** Save a pad in the project, as a file in `.tinkpad/` that git can share with your team, or only for you. `Alt+S` lists them.
 - **A regex playground.** `tinkpad regex` tries a pattern on a text as you type, the way JavaScript, PHP, Python or Go does it, with groups, flags and replacements. It opens the pattern as code in any of them, and stops one that never ends.
 
+### Fixed
+
+- `tinkpad stop` could end with a crash when a run finished at the same moment.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

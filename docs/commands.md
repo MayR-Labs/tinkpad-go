@@ -7,7 +7,7 @@ Opens a pad. It starts Tinkpad in the background if it isn't running, and otherw
 - Without a language, it opens a pad for the project in this folder (or a folder above it). With no project, the pad asks for a language.
 - With one, it opens a pad for that language, inside the project when the project uses it.
 
-Languages: `javascript` (`js`), `php`, `python` (`py`), `dart`, and inside a project `laravel`, `django` and `node`.
+Languages: `javascript` (`js`), `php`, `python` (`py`), `dart`, `go`, and inside a project `laravel`, `django` and `node`. `regex` opens [the regex playground](regex.md).
 
 | Flag | |
 | :-- | :-- |
@@ -33,7 +33,7 @@ tinkpad status --json
 
 ## `tinkpad doctor`
 
-Lists Node.js, PHP, Python and Dart: the version, where it is, or the command to install it.
+Lists Node.js, PHP, Python, Dart and Go: the version, where it is, or the command to install it.
 
 ## `tinkpad completion <shell>`
 
@@ -47,4 +47,4 @@ Prints completion for bash, zsh, fish or PowerShell.
 | Linux | `~/.config/tinkpad`, or in `$XDG_CONFIG_HOME` |
 | Windows | `%AppData%\tinkpad` |
 
-It holds the pads, the history, the settings and the log, readable only by you. Set `TINKPAD_HOME` to use another folder. To forget everything, stop Tinkpad and delete the folder.
+It holds the pads, the history with its output, your own [snippets](snippets.md), the settings and the log, readable only by you. Set `TINKPAD_HOME` to use another folder. To forget everything, stop Tinkpad and delete the folder.

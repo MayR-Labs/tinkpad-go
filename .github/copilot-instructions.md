@@ -2,9 +2,9 @@
 
 ## Project overview
 
-Tinkpad is a Go CLI with a web UI for trying out code: JavaScript, PHP, Python
-and Dart, alone or inside a Laravel, Django, Node.js, PHP, Python or Dart
-project. It uses the languages people have installed. One daemon runs in the
+Tinkpad is a Go CLI with a web UI for trying out code: JavaScript, PHP, Python,
+Dart and Go, alone or inside a project of theirs, Laravel or Django. It also
+has a regex playground. It uses the languages people have installed. One daemon runs in the
 background; `tinkpad` starts it or hands it another folder. See README.md and
 docs/.
 
@@ -20,9 +20,10 @@ tinkpad-go/
 ├── internal/
 │   ├── daemon/          # starting, finding and talking to the one daemon
 │   ├── server/          # HTTP: key, one-time codes, Host and Origin checks, CSP, the API
-│   ├── pads/            # pads, projects, runs, history, settings, and pages that follow
+│   ├── pads/            # pads, projects, runs, history, snippets, settings, and pages that follow
 │   ├── runner/          # runs a pad and turns it into events (see below)
-│   ├── detect/          # what kind of project a folder is
+│   ├── snippets/        # snippets as files, read and written inside one folder only
+│   ├── detect/          # what kind of project a folder is, and whether it looks live
 │   ├── lang/            # the languages' programs, versions, what a project asks for, and install hints
 │   ├── env/             # which environment variables reach which code
 │   ├── state/           # the state folder: its lock and its files
@@ -42,6 +43,15 @@ compiler follows, builds it (laid over the project with `-overlay`), and then
 runs it. The helper it is built with is `scripts/tinkpad.go.txt`, which isn't
 named `.go` so that this module doesn't compile it.
 
+Which program a pad uses is decided in `pads/programs.go`: the pad's choice,
+the project's, the one for all pads, then the `PATH`. `lang/all.go` finds every
+installed version. `pads.Run` asks `detect.LiveIn` at each run whether the
+project looks live, and refuses until the person agreed.
+
+A `regex` pad has no language (`Kind.Lang` is empty) and never runs. Its code
+is JSON: pattern, flags, flavour, text and replacement. JavaScript patterns are
+tried in a worker of the page, the others by `runner/regex.go`.
+
 ## Rules
 
 - **It runs code, so nobody else may reach it.** Keep every check in
@@ -59,6 +69,8 @@ named `.go` so that this module doesn't compile it.
   Go 1.16, which a project's `go.mod` may ask for.
 - The pad's names are its own. A script may not leave names behind that the pad
   could trip over.
+- **Snippets of a project come from other people.** Read and write them through
+  `os.Root`, and never run one by opening it.
 - Tests never touch the user's folder: use `t.TempDir()` and `TINKPAD_HOME`.
 - Status goes to **stderr**; stdout is for results.
 - Files are written with `utils.WriteFileAtomic`.
@@ -75,7 +87,9 @@ colour is hard to read or an accent looks like a status colour.
 `ui/src` modules: `api.js` (key, fetch, the stream), `state.js` (the one state
 object `S`, `draw()`, everything a click does), `editor.js` (CodeMirror),
 `output.js` (text, values, errors, queries), `start.js` (a pad without a
-language), `dialogs.js` (settings, history, menus, toast), `lib.js` (htm,
+language), `dialogs.js` (settings, versions, history, snippets, menus,
+toast), `regex.js` with `regex-worker.js` and `regex-code.js` (the playground),
+`split.js`, `lib.js` (htm,
 icons, badges) and `main.js` (tabs, layout, keys). The daemon is the source of
 truth: change something by calling the API, and let the stream bring it back.
 The CSP forbids inline styles in HTML strings; set `style` through Preact.
