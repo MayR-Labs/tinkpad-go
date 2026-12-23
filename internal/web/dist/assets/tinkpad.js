@@ -142,7 +142,8 @@ Click to copy`} onClick=${()=>Cn(t.root,`Copied the path`)}><${k} name="folder" 
     ${t?.production&&e.kind===`laravel`&&O`<span class="pill bad" title="APP_ENV in its .env">production</span>`}
     ${t?.flutter&&e.kind===`dart`&&O`<span class="pill" title="Code that uses package:flutter or dart:ui needs the Flutter engine, which a pad doesn’t have">without Flutter</span>`}
     <span class="sp"></span>
-    ${n?.version&&O`<span class="version cut" title=${n.path}>${n.name} ${n.version}</span>`}
+    ${n?.note?O`<span class="pill warn asks" title=${`${n.note}
+${n.path}`}><span class="cut">${n.note}</span></span>`:n?.version&&O`<span class="version cut" title=${n.path}>${n.name} ${n.version}</span>`}
   </div>`}function TW({pad:e,program:t}){return O`<div class="missing" role="alert"><h2>${t.missing?`${t.name} isn’t installed`:`Tinkpad can’t run this`}</h2>
     ${!t.missing&&O`<p>${t.problem[0].toUpperCase()+t.problem.slice(1)}.</p>`}
     ${t.hints?.length>0&&O`<p class="muted">Run this in a terminal:</p>${t.hints.map(e=>O`<div class="cmd" key=${e.command}><code>${e.command}</code><button type="button" class="b s" onClick=${()=>Cn(e.command,`Copied the command`)}><${k} name="copy" />Copy</button></div>`)}`}

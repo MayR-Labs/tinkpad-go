@@ -63,7 +63,7 @@ function Bar({ pad }) {
     ${project?.production && pad.kind === 'laravel' && html`<span class="pill bad" title="APP_ENV in its .env">production</span>`}
     ${project?.flutter && pad.kind === 'dart' && html`<span class="pill" title="Code that uses package:flutter or dart:ui needs the Flutter engine, which a pad doesn’t have">without Flutter</span>`}
     <span class="sp"></span>
-    ${program?.version && html`<span class="version cut" title=${program.path}>${program.name} ${program.version}</span>`}
+    ${program?.note ? html`<span class="pill warn asks" title=${`${program.note}\n${program.path}`}><span class="cut">${program.note}</span></span>` : program?.version && html`<span class="version cut" title=${program.path}>${program.name} ${program.version}</span>`}
   </div>`
 }
 

@@ -19,6 +19,20 @@ In every language:
 
 If you switch versions in a shell, run `tinkpad` again there.
 
+### When the project asks for another version
+
+Tinkpad doesn't switch versions for you. If the project asks for another one than the program above, a note beside the project's name shows both, such as "This project asks for Node.js 26 (.nvmrc); running 24.22.3". The pad still runs.
+
+These files in the project's folder are read. The first with a version Tinkpad can compare decides.
+
+| Language | Files |
+| :-- | :-- |
+| Node.js | `.nvmrc`, `.node-version`, then `engines.node` in `package.json` |
+| Python | `.python-version`, its first line |
+| PHP | `php` under `require` in `composer.json` |
+
+`3.11` means any 3.11, and `3.11.4` only that one. Names such as `lts/*` aren't compared.
+
 ## JavaScript and Node.js
 
 Needs Node.js 16 or newer.
@@ -36,6 +50,7 @@ Needs PHP 7.4 or newer.
 - `dump()` and `dd()` always work.
 - Notices and warnings are shown, and the code goes on.
 - With a `composer.json`, the project's autoloader is used.
+- Deprecations raised while a project starts are left out, because they are about its packages and config and not about your code. Warnings and errors from there are shown.
 
 ## Laravel
 

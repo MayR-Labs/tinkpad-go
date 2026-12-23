@@ -23,7 +23,7 @@ tinkpad-go/
 │   ├── pads/            # pads, projects, runs, history, settings, and pages that follow
 │   ├── runner/          # runs a pad and turns it into events (see below)
 │   ├── detect/          # what kind of project a folder is
-│   ├── lang/            # the languages' programs, versions and install hints
+│   ├── lang/            # the languages' programs, versions, what a project asks for, and install hints
 │   ├── env/             # which environment variables reach which code
 │   ├── state/           # the state folder: its lock and its files
 │   ├── web/             # the embedded UI (dist/ built from ui/)

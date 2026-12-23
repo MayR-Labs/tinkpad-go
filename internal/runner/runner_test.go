@@ -298,6 +298,33 @@ func TestPHPProject(t *testing.T) {
 	})
 }
 
+// Old packages on a new PHP raise deprecations while the project starts. Only
+// the pad's own are the person's business; warnings always are.
+func TestPHPStartingAProject(t *testing.T) {
+	root := t.TempDir()
+	files(t, root, map[string]string{
+		"composer.json":       "{}",
+		"vendor/autoload.php": "<?php trigger_error('old package', E_USER_DEPRECATED); (function (int $a = 1, $b) {})(1, 2); function old() { trigger_error('old call', E_USER_DEPRECATED); return 1; }",
+		"bootstrap/app.php": `<?php
+trigger_error('old config', E_USER_DEPRECATED);
+trigger_error('bad config', E_USER_WARNING);
+return new class {
+    function make($name) { return $this; }
+    function bootstrap() { trigger_error('old provider', E_USER_DEPRECATED); }
+    function bound($name) { return false; }
+};`,
+	})
+	samples(t, "laravel", root, []sample{
+		{"laravel", "1 + 2", "!Warning:bad config@0;=3;"},
+		{"laravel, the pad's own", "\ntrigger_error('mine', E_USER_DEPRECATED);\n4", "!Warning:bad config@0;!Deprecated:mine@2;=4;"},
+	})
+	samples(t, "php", root, []sample{
+		{"php", "1 + 2", "=3;"},
+		{"php, the pad's own", "trigger_error('mine', E_USER_DEPRECATED);\n4", "!Deprecated:mine@1;=4;"},
+		{"php, called by the pad", "old()", "!Deprecated:old call@0;=1;"},
+	})
+}
+
 func TestPython(t *testing.T) {
 	root := t.TempDir()
 	files(t, root, map[string]string{"shop.py": "def bad():\n    raise ValueError('inside')\n", "requirements.txt": ""})

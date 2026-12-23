@@ -14,6 +14,7 @@ final class Tinkpad
     public static $kind;
     public static $shows = false; // the pad's last line is a value
     public static $finished = false;
+    public static $booting = false; // the project is starting, the pad hasn't run yet
     private static $left = 0;
     private static $out;
 
@@ -158,6 +159,8 @@ final class Tinkpad
     public static function problem(int $level, string $message, string $file, int $line): bool
     {
         if (!(error_reporting() & $level)) return false;
+        // What is out of date in the project's packages and config isn't about the pad
+        if (self::$booting && ($level & (E_DEPRECATED | E_USER_DEPRECATED))) return true;
         self::send(['t' => 'error', 'mild' => true, 'type' => self::words($level), 'message' => $message, 'trace' => [self::frame($file, $line, '')]]);
         return true;
     }
@@ -349,7 +352,9 @@ set_error_handler([Tinkpad::class, 'problem']);
 register_shutdown_function([Tinkpad::class, 'last']);
 try {
     file_put_contents(Tinkpad::$pad, Tinkpad::prepare(file_get_contents(Tinkpad::$pad)));
+    Tinkpad::$booting = true;
     Tinkpad::boot();
+    Tinkpad::$booting = false;
     Tinkpad::finish(require Tinkpad::$pad);
 } catch (\Throwable $__tinkpad_error) {
     while (ob_get_level() > 0 && ob_end_flush());

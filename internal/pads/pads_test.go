@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -193,6 +194,36 @@ func TestSettings(t *testing.T) {
 	}
 	if s, _ := p.Set(json.RawMessage(`{"programs":{"php":" "}}`)); len(s.Programs) != 0 {
 		t.Errorf("%+v", s)
+	}
+}
+
+// Another version than the project asks for is worth a note, not a refusal
+func TestAnotherVersion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell script")
+	}
+	bin, root := t.TempDir(), folder(t, "package.json")
+	for path, text := range map[string]string{filepath.Join(bin, "node"): "#!/bin/sh\necho v24.22.3\n", filepath.Join(root, ".nvmrc"): "26\n"} {
+		if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := load(t, t.TempDir())
+	defer p.Close()
+	o, err := p.Open(Request{Dir: root, Env: []string{"PATH=" + bin}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.ProgramOf(o.Pad)
+	if err != nil || got.Note != "This project asks for Node.js 26 (.nvmrc); running 24.22.3" || got.Problem != "" {
+		t.Errorf("%+v %v", got, err)
+	}
+	if err := p.Run(o.Pad, "1"); err != nil {
+		t.Errorf("it doesn't run: %v", err)
+	}
+	plain, _ := p.Open(Request{Dir: root, Kind: "node", Plain: true, Env: []string{"PATH=" + bin}})
+	if got, err := p.ProgramOf(plain.Pad); err != nil || got.Version != "24.22.3" || got.Note != "" {
+		t.Errorf("outside the project: %+v %v", got, err)
 	}
 }
 

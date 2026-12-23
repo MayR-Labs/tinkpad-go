@@ -558,6 +558,7 @@ type Program struct {
 	Name    string      `json:"name"`
 	Path    string      `json:"path,omitempty"`
 	Version string      `json:"version,omitempty"`
+	Note    string      `json:"note,omitempty"` // the project asks for another version
 	Missing bool        `json:"missing,omitempty"`
 	Problem string      `json:"problem,omitempty"`
 	Hints   []lang.Hint `json:"hints,omitempty"`
@@ -571,6 +572,8 @@ func (p *Pads) find(l *lang.Lang, environ []string, root, chosen string) (lang.P
 	if err != nil {
 		out.Problem, out.Missing, out.Path = err.Error(), errors.Is(err, lang.ErrMissing), ""
 		out.Hints, out.URL = l.Hints(environ), l.URL
+	} else {
+		out.Note = l.Asks(root, got)
 	}
 	return got, out
 }

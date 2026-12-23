@@ -114,14 +114,20 @@ jobs:
 
       - name: Make the projects
         if: runner.os == 'Linux'
-        run: scripts/projects.sh "$RUNNER_TEMP/projects"
+        # The oldest are the oldest that can be tested: Composer refuses Laravel
+        # before 12 for its security advisories, and Django before 4.1 has no aget
+        run: |
+          scripts/projects.sh "$RUNNER_TEMP/newest"
+          scripts/projects.sh "$RUNNER_TEMP/oldest" 12 4.2
 
       - name: Run pads inside them
         if: runner.os == 'Linux'
-        env:
-          TINKPAD_TEST_LARAVEL: ${{ runner.temp }}/projects/shop
-          TINKPAD_TEST_DJANGO: ${{ runner.temp }}/projects/blog
-        run: go test -v -run 'Laravel|Django' ./internal/runner
+        run: |
+          for made in newest oldest; do
+            echo "== $made: $(php "$RUNNER_TEMP/$made/shop/artisan" --version), Django $("$RUNNER_TEMP/$made/blog/.venv/bin/django-admin" --version)"
+            TINKPAD_TEST_LARAVEL="$RUNNER_TEMP/$made/shop" TINKPAD_TEST_DJANGO="$RUNNER_TEMP/$made/blog" \
+              go test -v -run '^Test(Laravel|Django)$' ./internal/runner
+          done
 
   build:
     name: Build

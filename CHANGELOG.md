@@ -4,7 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-23
+
+### Added
+
+- A note when the project asks for another version than the one that runs, from `.nvmrc`, `.node-version`, `engines.node`, `.python-version` or the `php` in `composer.json`. The pad still runs.
+
+### Fixed
+
+- Older Laravel projects on a newer PHP showed deprecations from their packages and config above every result, such as four in Laravel 11 on PHP 8.5. Deprecations raised while a project starts are now left out.
+
+## [0.2.0] - 2026-12-23
 
 ### Changed
 
