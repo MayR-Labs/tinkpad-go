@@ -34,3 +34,6 @@ node_modules/
 
 # screenshots for review, with the demo projects they are taken from
 /screenshots/
+
+# MayR Labs session logs, kept on this computer only
+.mlabs/
