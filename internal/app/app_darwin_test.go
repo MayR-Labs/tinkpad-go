@@ -19,9 +19,27 @@ import (
 func TestMain(m *testing.M) {
 	if at := os.Getenv("APP_TEST_LINK"); at != "" {
 		err := Run(Host{
-			Link:    func(bool) (string, error) { return at, nil },
+			Link: func(first bool) (string, error) {
+				if !first { // the page asked. Quit the way the Dock does.
+					go func() {
+						time.Sleep(300 * time.Millisecond)
+						to, what := send(class("NSApplication"), "sharedApplication"), "terminate:"
+						if os.Getenv("APP_TEST_STOP") != "" { // or by the menu
+							to, what = send(to, "delegate"), "tinkpadStop:"
+						}
+						send(to, "performSelectorOnMainThread:withObject:waitUntilDone:", sel(what), id(0), false)
+					}()
+				}
+				return at, nil
+			},
 			Running: func() int { return 0 },
-			Stop:    func() error { return nil },
+			Stop: func() error {
+				res, err := http.Post(at, "text/plain", strings.NewReader("stopped"))
+				if err == nil {
+					res.Body.Close()
+				}
+				return err
+			},
 		})
 		fmt.Println(err)
 		os.Exit(1)
@@ -138,6 +156,12 @@ func TestLeads(t *testing.T) {
 
 // The page can ask the app for things, and gets to save before it closes
 func TestWindow(t *testing.T) {
+	t.Run("quit", func(t *testing.T) { window(t, "", "leave") })
+	t.Run("stop", func(t *testing.T) { window(t, "APP_TEST_STOP=1", "leave", "stopped") })
+}
+
+func window(t *testing.T, how string, wants ...string) {
+	t.Parallel()
 	said := make(chan string, 9)
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
@@ -148,21 +172,21 @@ func TestWindow(t *testing.T) {
 		fmt.Fprint(w, `<!doctype html><title>Hi</title><script>
 const app = (what) => webkit.messageHandlers.tinkpad.postMessage(what), say = (body) => fetch('/', { method: 'POST', body })
 addEventListener('tinkpad', async (e) => { await say(e.detail); app('left') })
-app('start').then(say).then(() => dispatchEvent(new CustomEvent('tinkpad', { detail: 'leave' })))</script>`)
+app('start').then(say)</script>`)
 	}))
 	defer s.Close()
 	link := strings.Replace(s.URL, "127.0.0.1", "localhost", 1) + "/"
 	exe, _ := os.Executable()
 	c := exec.Command(exe)
 	h := t.TempDir() // WebKit keeps things by the name of the program
-	c.Env = append(os.Environ(), "APP_TEST_LINK="+link, "HOME="+h, "CFFIXED_USER_HOME="+h)
+	c.Env = append(os.Environ(), "APP_TEST_LINK="+link, "HOME="+h, "CFFIXED_USER_HOME="+h, how)
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
 	ended := make(chan error, 1)
 	go func() { ended <- c.Wait() }()
-	limit := time.After(40 * time.Second)
-	for _, want := range []string{link, "leave"} {
+	limit := time.After(20 * time.Second)
+	for _, want := range append([]string{link}, wants...) {
 		select {
 		case got := <-said:
 			if got != want {

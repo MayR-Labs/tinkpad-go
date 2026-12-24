@@ -77,9 +77,9 @@ type mac struct {
 	Host
 	app, delegate, window, view id
 
-	loaded  bool // the page is Tinkpad's, and not the one to wait with
-	leaving bool
-	limit   *time.Timer // ends the app when the page doesn't
+	loaded            bool // the page is Tinkpad's, and not the one to wait with
+	leaving, stopping bool
+	limit             *time.Timer // ends the app when the page doesn't
 
 	mu   sync.Mutex
 	jobs []func()
@@ -140,7 +140,7 @@ func (m *mac) start(first bool) {
 			if m.ask("Tinkpad can’t start", err.Error(), "Try Again", "Quit") {
 				m.start(first)
 			} else {
-				send(m.app, "terminate:", id(0))
+				m.quit()
 			}
 		})
 	}()
@@ -214,7 +214,9 @@ func (m *mac) ask(title, message, button, other string) bool {
 	send(alert, "setMessageText:", text(title))
 	send(alert, "setInformativeText:", text(message))
 	send(alert, "addButtonWithTitle:", text(button))
-	send(alert, "addButtonWithTitle:", text(other))
+	if other != "" {
+		send(alert, "addButtonWithTitle:", text(other))
+	}
 	return objc.Send[int](alert, sel("runModal")) == firstButton
 }
 
@@ -223,20 +225,58 @@ func (m *mac) tell(what string) {
 	send(m.view, "evaluateJavaScript:completionHandler:", text("dispatchEvent(new CustomEvent('tinkpad', { detail: '"+what+"' }))"), uintptr(0))
 }
 
-// leave has the page save what was typed just now, and then ends the app. A
-// page that doesn't answer isn't waited for.
-func (m *mac) leave() {
-	if m.leaving {
-		return
+// What macOS wants to hear when the app is told to end
+const (
+	now   = 1
+	later = 2
+)
+
+// leave has the page save what was typed just now before the app ends, whether
+// that was asked for in the menu, in the Dock or by logging out. A page that
+// doesn't answer isn't waited for.
+func (m *mac) leave() int {
+	switch {
+	case m.leaving:
+	case m.loaded:
+		m.leaving = true
+		m.tell("leave")
+		m.limit = time.AfterFunc(time.Second, func() { m.later(m.left) })
+	case m.stopping:
+		m.leaving = true
+		m.later(m.left)
+	default:
+		return now
 	}
-	m.leaving = true
-	if !m.loaded {
-		send(m.app, "terminate:", id(0))
-		return
-	}
-	m.tell("leave")
-	m.limit = time.AfterFunc(time.Second, func() { m.later(func() { send(m.app, "terminate:", id(0)) }) })
+	return later
 }
+
+// left goes on after leave
+func (m *mac) left() {
+	if !m.leaving {
+		return
+	}
+	if m.limit != nil {
+		m.limit.Stop()
+	}
+	end := func(ok bool) { send(m.app, "replyToApplicationShouldTerminate:", ok) }
+	if !m.stopping {
+		end(true)
+		return
+	}
+	m.stopping = false
+	go func() {
+		err := m.Stop()
+		m.later(func() {
+			if err != nil {
+				m.leaving = false
+				m.ask("Tinkpad didn’t stop", err.Error(), "OK", "")
+			}
+			end(err == nil)
+		})
+	}()
+}
+
+func (m *mac) quit() { send(m.app, "terminate:", id(0)) }
 
 func (m *mac) stop() {
 	go func() {
@@ -245,13 +285,8 @@ func (m *mac) stop() {
 			if n > 0 && !m.ask("Stop Tinkpad?", "Code that is still running stops too. Your pads are kept.", "Stop It", "Cancel") {
 				return
 			}
-			go func() {
-				if err := m.Stop(); err != nil {
-					m.later(func() { m.ask("Tinkpad didn’t stop", err.Error(), "OK", "Cancel") })
-					return
-				}
-				m.later(func() { send(m.app, "terminate:", id(0)) })
-			}()
+			m.stopping = true
+			m.quit()
 		})
 	}()
 }
@@ -287,7 +322,7 @@ func (m *mac) asked(what string, answer func(string, error)) {
 		answer("", nil)
 	case "left":
 		answer("", nil)
-		send(m.app, "terminate:", id(0))
+		m.left()
 	default:
 		answer("", nil)
 	}
@@ -330,10 +365,11 @@ func (m *mac) newDelegate() error {
 		do("tinkpadActual:", func() { m.zoom(0) }),
 		do("tinkpadLarger:", func() { m.zoom(1.1) }),
 		do("tinkpadSmaller:", func() { m.zoom(1 / 1.1) }),
-		do("tinkpadQuit:", m.leave),
+		do("tinkpadQuit:", m.quit),
 		do("tinkpadStop:", m.stop),
 
-		{Cmd: sel("windowShouldClose:"), Fn: func(id, objc.SEL, id) bool { m.leave(); return false }},
+		{Cmd: sel("windowShouldClose:"), Fn: func(id, objc.SEL, id) bool { m.quit(); return false }},
+		{Cmd: sel("applicationShouldTerminate:"), Fn: func(id, objc.SEL, id) int { return m.leave() }},
 		{Cmd: sel("applicationSupportsSecureRestorableState:"), Fn: func(id, objc.SEL, id) bool { return true }},
 
 		{Cmd: sel("observeValueForKeyPath:ofObject:change:context:"), Fn: func(_ id, _ objc.SEL, _, view, _ id, _ uintptr) {
