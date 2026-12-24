@@ -55,8 +55,8 @@ ol, dl, dd { margin: 0; padding: 0 } code { font: .92em var(--mono); background:
 
 .app { height: 100%; display: flex; flex-direction: column }
 .top { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 10px; background: var(--sunken); border-bottom: 1px solid var(--line); flex: none }
-.logo { width: 28px; height: 28px; border-radius: 7px; background: var(--ac); color: var(--on); flex: none; margin-right: 6px }
-.mark { width: 100%; height: 100%; display: block; fill: none; stroke: var(--ac); stroke-linecap: round; stroke-linejoin: round } .mark .page { fill: currentColor; stroke: none }
+.logo { --page: color-mix(in oklab, var(--ac) 25%, light-dark(#fff, #0f0d14)); width: 28px; height: 28px; border-radius: 7px; overflow: hidden; background: linear-gradient(var(--ac) 25%, var(--page) 25%); flex: none; margin-right: 6px }
+.mark { width: 100%; height: 100%; display: block; fill: none; stroke-linecap: round; stroke-linejoin: round } .mark .edge { fill: var(--ac) } .mark .holes { stroke: var(--page); stroke-width: 3.1 } .mark .prompt { stroke: color-mix(in oklab, var(--ac) 74%, var(--page)); stroke-width: 3.3 }
 .tabs { flex: 1; align-self: stretch; display: flex; align-items: flex-end; gap: 2px; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 48px 0 0 }
 .tab { display: flex; align-items: center; height: 36px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--muted); font-size: 13.5px; flex: none; max-width: 230px; padding-right: 5px }
 .tab > [role=tab] { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 4px 0 10px; border: 0; background: none; cursor: pointer; border-radius: 7px 7px 0 0 } .tab > [role=tab]:focus-visible { outline-offset: -2px }

@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
+### Added
+
+- **Tinkpad as an app on a Mac**, with its own window and icon. `tinkpad app` makes it, and other commands ask if you want it. The app starts Tinkpad by itself, so there is no address to remember, and `tinkpad` opens its pads there. It updates itself after Tinkpad is updated.
+- A button in the app to choose a project's folder.
+
+### Changed
+
+- A new logo: a notepad with a prompt and a cursor, which make a T with the bound edge of the pad.
+- `tinkpad status` says "window or tab" where it said "browser tab", and shows where the app is.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

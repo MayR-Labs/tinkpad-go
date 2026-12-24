@@ -42,8 +42,9 @@ const P = {
 }
 export const Icon = ({ name }) => html`<svg class=${'i i-' + name} viewBox="0 0 24 24" aria-hidden="true"><path d=${P[name]} /></svg>`
 
-// Mark is the logo: a notepad with a prompt on it, in the accent colour
-export const Mark = () => html`<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="page" d="M9.5 4.5H18.7L25.5 11.3V24.5A3 3 0 0 1 22.5 27.5H9.5A3 3 0 0 1 6.5 24.5V7.5A3 3 0 0 1 9.5 4.5Z" /><path d="M18.7 4.5V9.3A2 2 0 0 0 20.7 11.3H25.5" stroke-width="1.7" /><path d="M11 14.5L14.8 18 11 21.5M16.8 21.8H21" stroke-width="2.6" /></svg>`
+// Mark is the logo, in the accent colour: a notepad with a prompt and a cursor,
+// which make a T with the bound edge of the pad
+export const Mark = () => html`<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="edge" d="M0 0H32V9.8H26A2.4 2.4 0 0 0 23.6 12.2V24.8A1.6 1.6 0 0 1 22 26.4H18.8A1.6 1.6 0 0 1 17.2 24.8V12.2A2.4 2.4 0 0 0 14.8 9.8H0z" /><path class="holes" d="M8 4.9h0M16 4.9h0M24 4.9h0" /><path class="prompt" d="M6.6 15.3L11.6 20.2 6.6 25.1" /></svg>`
 
 // Badge is the logo of a language or framework (public/logos)
 const logos = ['javascript', 'node', 'php', 'laravel', 'python', 'django', 'dart', 'go']

@@ -39,6 +39,7 @@ tinkpad stop                # when you are done
 - **🧩 A regex playground** tries patterns as you type, the way JavaScript, PHP, Python or Go does it.
 - **🚨 A warning before production.** A project that looks live, or whose database is on another computer, is marked, and Tinkpad asks before the first run.
 - **🛑 It can be stopped.** A stop button, a time limit and an output limit, for the loop that never ends.
+- **🖥️ An app on your Mac**, if you like: its own window and icon, and no address to remember.
 - **📦 One small program.** No Docker, no account, nothing sent anywhere. It runs on macOS, Linux and Windows.
 
 ---
@@ -131,6 +132,16 @@ gh attestation verify tinkpad-darwin-arm64 --repo MayR-Labs/tinkpad-go
 git clone https://github.com/MayR-Labs/tinkpad-go && cd tinkpad-go
 go build -o tinkpad ./cmd/tinkpad && sudo mv tinkpad /usr/local/bin/
 ```
+
+### As an app, on a Mac
+
+```bash
+tinkpad app
+```
+
+This makes Tinkpad an app, in the Applications folder of your home folder, and opens it. From then on, open it from Spotlight, Launchpad or the Dock. It starts Tinkpad by itself, and `tinkpad` in a project's folder opens its pad there instead of in the browser. Without the app, `tinkpad` asks if you want it.
+
+The app is put together on your Mac from the program you installed, so there is nothing more to download. After you update Tinkpad, the app updates itself the next time you open it. Closing the window leaves Tinkpad running; **Stop Tinkpad and Quit** in the menu ends both. `tinkpad app --remove` takes the app away and keeps your pads.
 
 ### Verify the installation
 

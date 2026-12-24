@@ -1,0 +1,19 @@
+<!-- Tinkpad's icon as a Mac app: the logo with some depth, and the space around it that macOS expects -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="Tinkpad">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8257F0"/><stop offset="1" stop-color="#5A2FC9"/></linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3EDFF"/><stop offset="1" stop-color="#DCCEFF"/></linearGradient>
+    <linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A1A92" stop-opacity=".28"/><stop offset="1" stop-color="#3A1A92" stop-opacity="0"/></linearGradient>
+    <clipPath id="t"><rect width="32" height="32" rx="7.2"/></clipPath>
+  </defs>
+  <g fill="#1B0B45"><rect x="96" y="112" width="832" height="832" rx="190" opacity=".05"/><rect x="99" y="108" width="826" height="826" rx="187" opacity=".08"/><rect x="100" y="106" width="824" height="824" rx="185" opacity=".12"/></g>
+  <g transform="translate(100 100) scale(25.75)"><g clip-path="url(#t)">
+    <rect y="9.6" width="32" height="22.4" fill="#9A7BEF"/>
+    <path d="M0 9.6H32V22.9A7.2 7.2 0 0 1 24.8 30.9H7.2A7.2 7.2 0 0 1 0 22.9z" fill="#BFA8FB"/>
+    <path d="M0 9.6H32V21.9A7.2 7.2 0 0 1 24.8 29.8H7.2A7.2 7.2 0 0 1 0 21.9z" fill="url(#page)"/>
+    <rect y="9.8" width="32" height="1.7" fill="url(#under)"/>
+    <path d="M0 0H32V9.8H26A2.4 2.4 0 0 0 23.6 12.2V24.8A1.6 1.6 0 0 1 22 26.4H18.8A1.6 1.6 0 0 1 17.2 24.8V12.2A2.4 2.4 0 0 0 14.8 9.8H0z" fill="url(#edge)"/>
+    <g fill="#3F1D9E"><circle cx="8" cy="4.75" r="1.6"/><circle cx="16" cy="4.75" r="1.6"/><circle cx="24" cy="4.75" r="1.6"/></g><circle cx="8" cy="5" r="1.5" fill="#EFE8FF"/><circle cx="16" cy="5" r="1.5" fill="#EFE8FF"/><circle cx="24" cy="5" r="1.5" fill="#EFE8FF"/>
+    <path d="M6.6 14.7L11.6 19.6 6.6 24.5" fill="none" stroke="#8B64EE" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g></g>
+</svg>

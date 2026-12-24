@@ -51,7 +51,7 @@ func (s *Server) ask(t *testing.T, method, path, body string, change func(*http.
 
 func TestEveryRouteNeedsTheToken(t *testing.T) {
 	s := start(t)
-	for _, route := range strings.Split("GET status|POST open|POST stop|POST pads|PUT pads/x|DELETE pads/x|POST reopen|PUT order|GET pads/x/program|POST pads/x/run|POST pads/x/stop|POST pads/x/clear|GET programs|POST projects|DELETE projects/x|GET history|DELETE history|DELETE history/x|PUT settings|GET follow|GET nothing", "|") {
+	for _, route := range strings.Split("GET status|POST open|POST link|POST stop|POST pads|PUT pads/x|DELETE pads/x|POST reopen|PUT order|GET pads/x/program|POST pads/x/run|POST pads/x/stop|POST pads/x/clear|GET programs|POST projects|DELETE projects/x|GET history|DELETE history|DELETE history/x|PUT settings|GET follow|GET nothing", "|") {
 		method, path, _ := strings.Cut(route, " ")
 		for _, token := range []string{"", "wrong", s.token[:len(s.token)-1]} {
 			if code, body := s.ask(t, method, "/api/"+path, "{}", func(r *http.Request) { r.Header.Set(TokenHeader, token) }); code != http.StatusUnauthorized {
@@ -81,6 +81,33 @@ func TestOtherSitesAreRefused(t *testing.T) {
 		if code, body := s.ask(t, "GET", "/api/status", "", c.change); code != c.want {
 			t.Errorf("%s: %d %s", name, code, body)
 		}
+	}
+}
+
+// `tinkpad` opens a pad and then the Mac app, which has to show that pad, once
+func TestLinkShowsThePadAskedFor(t *testing.T) {
+	s := start(t)
+	link := func() string {
+		var l Linked
+		_, body := s.ask(t, "POST", "/api/link", "", nil)
+		if err := json.Unmarshal([]byte(body), &l); err != nil || !strings.Contains(l.Link, "#code=") {
+			t.Fatalf("%v %s", err, body)
+		}
+		return l.Link
+	}
+	if l := link(); strings.Contains(l, "&pad=") {
+		t.Errorf("nothing was opened yet: %s", l)
+	}
+	var o Opened
+	_, body := s.ask(t, "POST", "/api/open", `{"kind":"python","plain":true}`, nil)
+	if err := json.Unmarshal([]byte(body), &o); err != nil {
+		t.Fatal(err)
+	}
+	if l := link(); !strings.HasSuffix(l, "&pad="+o.Pad) {
+		t.Errorf("not the pad: %s", l)
+	}
+	if l := link(); strings.Contains(l, "&pad=") {
+		t.Errorf("it was shown already: %s", l)
 	}
 }
 

@@ -171,6 +171,13 @@ func (c *Client) Open(ctx context.Context, r pads.Request) (o server.Opened, err
 	return o, err
 }
 
+// Link asks for a link to the pads, for the Mac app
+func (c *Client) Link(ctx context.Context) (string, error) {
+	var l server.Linked
+	err := c.call(ctx, http.MethodPost, "/api/link", nil, &l)
+	return l.Link, err
+}
+
 // Stop ends the daemon and waits until it is gone. One that doesn't answer is
 // made to end.
 func (c *Client) Stop(ctx context.Context) (s server.Status, err error) {

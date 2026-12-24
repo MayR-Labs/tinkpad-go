@@ -192,3 +192,16 @@ func TestDoctor(t *testing.T) {
 		}
 	}
 }
+
+func TestAppOnlyOnMacs(t *testing.T) {
+	t.Parallel()
+	c := one(t)
+	if runtime.GOOS != "darwin" {
+		if out, err := c.try("", "app"); err == nil || !strings.Contains(out, "only for Macs") {
+			t.Errorf("%v %s", err, out)
+		}
+	}
+	if out := c.run("", "status"); strings.Contains(out, "Make the app?") {
+		t.Errorf("a script was asked: %s", out)
+	}
+}

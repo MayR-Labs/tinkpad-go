@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { html, cx, Icon, Badge, Mark, mod, alt } from './lib.js'
-import { S, onDraw, draw, start, show, menu, open, shut, newPad, closePad, reopen, rename, setKind, move, run, stop, padOf, projectOf, kindOf, nameOf, title, findProgram, choose, copy, code } from './state.js'
+import { S, onDraw, draw, start, show, menu, open, shut, newPad, closePad, reopen, rename, setKind, move, run, stop, padOf, projectOf, kindOf, nameOf, title, findProgram, choose, copy, code, native, revive } from './state.js'
 import { mount, edit, mark, setWrap, focus } from './editor.js'
 import { Output } from './output.js'
 import { Start } from './start.js'
@@ -100,17 +100,19 @@ function Pad({ pad }) {
 
 // ---------- the page ----------
 
-const Locked = () => html`<div class="gate"><div class="logo"><${Mark} /></div><h1>${S.ready ? 'Tinkpad was started again' : 'Open Tinkpad from a terminal'}</h1><p>${S.ready ? 'This tab belongs to the one before.' : 'Only a link made for you can open it, so other programs can’t run code here.'} Run this for a new tab:</p><div class="cmd"><code>tinkpad</code><button type="button" class="b s" onClick=${() => copy('tinkpad')}><${Icon} name="copy" />Copy</button></div></div>`
+const Revive = ({ label, small }) => html`<button type="button" class=${small ? 'b s' : 'b p'} disabled=${S.starting} onClick=${revive}>${S.starting ? 'Starting…' : label}</button>`
+
+const Locked = () => native ? html`<div class="gate"><div class="logo"><${Mark} /></div><h1>Tinkpad was started again</h1><p>This window belongs to the one before.</p><${Revive} label="Go on" /></div>` : html`<div class="gate"><div class="logo"><${Mark} /></div><h1>${S.ready ? 'Tinkpad was started again' : 'Open Tinkpad from a terminal'}</h1><p>${S.ready ? 'This tab belongs to the one before.' : 'Only a link made for you can open it, so other programs can’t run code here.'} Run this for a new tab:</p><div class="cmd"><code>tinkpad</code><button type="button" class="b s" onClick=${() => copy('tinkpad')}><${Icon} name="copy" />Copy</button></div></div>`
 
 function App() {
   const [, again] = useState(0)
   useLayoutEffect(() => { onDraw(() => again((n) => n + 1)); start() }, [])
   useEffect(() => { document.title = title() })
   if (S.locked) return html`<${Locked} /><${Toast} />`
-  if (!S.ready) return S.offline ? html`<div class="gate"><div class="logo"><${Mark} /></div><h1>Tinkpad isn’t running</h1><p>Run <code>tinkpad</code> in a terminal to start it.</p></div>` : null
+  if (!S.ready) return S.offline ? html`<div class="gate"><div class="logo"><${Mark} /></div><h1>Tinkpad isn’t running</h1>${native ? html`<${Revive} label="Start it" />` : html`<p>Run <code>tinkpad</code> in a terminal to start it.</p>`}</div>` : null
   const pad = padOf()
   return html`<div class="app"><${Top} />
-    ${S.offline && html`<div class="guard" role="status">Tinkpad stopped. <span>Run <code>tinkpad</code> in a terminal to start it again. What you type here isn’t saved until then.</span></div>`}
+    ${S.offline && html`<div class="guard" role="status">Tinkpad stopped. ${native ? html`<span>What you type here isn’t saved until it runs again.</span> <${Revive} label="Start it" small />` : html`<span>Run <code>tinkpad</code> in a terminal to start it again. What you type here isn’t saved until then.</span>`}</div>`}
     ${!pad?.kind ? html`<${Start} key=${pad?.id} pad=${pad} />` : pad.kind === 'regex' ? html`<${Regex} key=${pad.id} pad=${pad} />` : html`<${Pad} pad=${pad} />`}</div>
     <${Over} /><${Menu} /><${Toast} />`
 }

@@ -30,6 +30,7 @@ func (s *Server) routes() http.Handler {
 	for pattern, f := range map[string]endpoint{
 		"GET /api/status": func(*http.Request) (any, error) { return s.status(), nil },
 		"POST /api/open":  s.open,
+		"POST /api/link":  func(*http.Request) (any, error) { return Linked{s.linkToAsked()}, nil },
 		"POST /api/stop": func(*http.Request) (any, error) {
 			now := s.status()
 			time.AfterFunc(50*time.Millisecond, s.Quit) // after this answer
@@ -181,7 +182,30 @@ func (s *Server) open(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if got.Pages == 0 {
+		s.mu.Lock()
+		s.asked, s.since = got.Pad, time.Now()
+		s.mu.Unlock()
+	}
 	return Opened{got, s.link() + "&pad=" + got.Pad}, nil
+}
+
+// Linked answers the Mac app, which shows the pads that are there
+type Linked struct {
+	Link string `json:"link"`
+}
+
+// linkToAsked is a link for the Mac app. `tinkpad` opens a pad and then the
+// app, so the app has to show that pad.
+func (s *Server) linkToAsked() string {
+	link := s.link()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.asked != "" && time.Since(s.since) < time.Minute {
+		link += "&pad=" + s.asked
+	}
+	s.asked = ""
+	return link
 }
 
 // follow streams what happens, a line of JSON for each. It is a plain request

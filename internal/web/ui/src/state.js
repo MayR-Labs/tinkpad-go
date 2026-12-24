@@ -3,6 +3,10 @@
 import { api, post, put, del, follow, signIn, hasToken } from './api.js'
 import { copyText } from './lib.js'
 
+// native asks the Mac app this page is shown in. It is not there in a browser.
+const host = window.webkit?.messageHandlers?.tinkpad
+export const native = host && ((what) => host.postMessage(what))
+
 export const S = {
   ready: false,
   version: '',
@@ -20,6 +24,7 @@ export const S = {
   toast: null,
   offline: false,
   locked: null, // why this page has no key
+  starting: false, // the Mac app is starting Tinkpad
 }
 
 let tick = () => {}, waiting = false
@@ -45,7 +50,11 @@ export function say(text, more = {}) {
   draw()
 }
 export function fail(e) {
-  if (e?.status === 401) { S.locked = e.message; return draw() }
+  if (e?.status === 401) {
+    if (native && S.ready && !S.locked) revive() // Tinkpad was started again, as after an update
+    S.locked = e.message
+    return draw()
+  }
   if (e?.code === 'offline') { S.offline = true; return draw() }
   if (!e?.status) console.error(e)
   const s = e?.message || String(e)
@@ -275,6 +284,32 @@ function on(m) {
 export async function start() {
   try { next = await signIn() } catch (e) { return fail(e) }
   if (!hasToken()) { S.locked = 'This page has no key to Tinkpad'; return draw() }
+  keepUp()
+}
+
+// revive has the Mac app start Tinkpad if it stopped, and goes on with it in
+// this page, so what was typed meanwhile is still there and gets saved
+export const revive = async () => {
+  if (S.starting) return
+  S.starting = true
+  draw()
+  try {
+    const link = new URL(await native('start'))
+    if (link.origin !== location.origin) return void location.replace(link) // it is on another port now
+    next = (await signIn(link.hash)) || next
+    keepUp()
+  } catch (e) { fail(e.message ? e : new Error(String(e))) }
+  S.starting = false
+  draw()
+}
+
+let following = false, hurry = () => {}
+async function keepUp() {
+  if (following) return hurry()
+  following = true
+  try { await keepFollowing() } finally { following = false }
+}
+async function keepFollowing() {
   for (let wait = 250; ; wait = Math.min(wait * 2, 5000)) {
     try {
       await follow((m) => { wait = 250; on(m) })
@@ -283,6 +318,19 @@ export async function start() {
     }
     S.offline = true
     draw()
-    await new Promise((ok) => setTimeout(ok, wait))
+    await new Promise((ok) => { hurry = ok; setTimeout(ok, wait) })
   }
 }
+
+// What the menus of the Mac app do, and its last question before it closes
+const menus = { new: () => newPad(), close: () => S.at && closePad(S.at), reopen: () => reopen(), leave }
+async function leave() {
+  await flushAll()
+  if (unsaved.size) { // Tinkpad is stopped, so it has to start once more to save this
+    native('wait')
+    await revive()
+    await flushAll()
+  }
+  native('left')
+}
+if (native) addEventListener('tinkpad', (e) => (e.detail === 'leave' || (S.ready && !S.locked)) && menus[e.detail]?.())

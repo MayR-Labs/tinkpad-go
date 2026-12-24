@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/MayR-Labs/tinkpad-go/internal/app"
 	"github.com/MayR-Labs/tinkpad-go/internal/daemon"
 	"github.com/MayR-Labs/tinkpad-go/internal/lang"
 	"github.com/MayR-Labs/tinkpad-go/internal/pads"
@@ -36,7 +37,8 @@ var rootCmd = &cobra.Command{
 	Use:   "tinkpad [language]",
 	Short: "A scratchpad for running code in the browser, inside your project",
 	Long: `Tinkpad opens a pad in the browser and runs what you write in it with the
-languages you already have installed.
+languages you already have installed. On a Mac it can have an app of its own
+instead: see tinkpad app.
 
 In a project's folder, the pad runs inside the project: in a Laravel project it
 starts the app first, so User::first() works. Elsewhere, name a language or
@@ -68,11 +70,20 @@ It runs in the background, once. Running tinkpad again adds a pad to it.`,
 	SilenceUsage:  true,
 	SilenceErrors: true, // Execute prints the error itself
 	RunE:          runOpen,
+
+	PersistentPostRun: func(cmd *cobra.Command, _ []string) { offerApp(cmd) },
 }
 
 // Execute runs the root command
 func Execute() {
 	useModuleVersion()
+	if app.Opened() {
+		if err := app.Run(appHost()); err != nil {
+			printError(err)
+			os.Exit(1)
+		}
+		return
+	}
 	rootCmd.Version = Version
 	if err := rootCmd.Execute(); err != nil {
 		printError(err)
@@ -86,7 +97,7 @@ func init() {
 	f.IntVarP(&openPort, "port", "p", 0, fmt.Sprintf("port to try first when Tinkpad starts (default %d)", server.DefaultPort))
 	f.BoolVar(&openPlain, "plain", false, "leave this folder's project out")
 	f.BoolVar(&openNone, "no-open", false, "print the link without opening the browser")
-	f.BoolVarP(&openWindow, "window", "w", false, "open another browser tab, even if Tinkpad is open in one")
+	f.BoolVarP(&openWindow, "window", "w", false, "open a browser tab, even if Tinkpad is open already")
 	f.StringVarP(&openDir, "dir", "C", "", "the folder to open, instead of this one")
 }
 
@@ -118,6 +129,9 @@ func connect(ctx context.Context) (c *daemon.Client, started bool, err error) {
 
 func runOpen(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
+	if !openNone && !openWindow {
+		offerApp(cmd) // first, so that the pad opens in it
+	}
 	dir := openDir
 	if dir == "" {
 		dir = "."
@@ -147,6 +161,13 @@ func runOpen(cmd *cobra.Command, args []string) error {
 		what = fmt.Sprintf("The %s pad for %s", got.Kind, got.Project)
 	case got.Kind != "":
 		what = "A " + got.Kind + " pad"
+	}
+	if !openNone && !openWindow && appUsable() && app.Find() != "" {
+		if err := app.Open(version()); err == nil {
+			success("%s is open in the Tinkpad app", what)
+			return nil
+		}
+		info("The Tinkpad app didn't open, so this uses the browser.")
 	}
 	if got.Pages > 0 && !openWindow {
 		success("%s is open in your Tinkpad tab: %s", what, server.Address(c.Port))

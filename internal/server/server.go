@@ -55,6 +55,8 @@ type Server struct {
 
 	mu    sync.Mutex
 	codes map[string]time.Time // each is exchanged once for the token
+	asked string               // the pad that was opened last, while no page was there to show it
+	since time.Time
 }
 
 // New makes a server

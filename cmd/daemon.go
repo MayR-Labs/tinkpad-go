@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/MayR-Labs/tinkpad-go/internal/app"
 	"github.com/MayR-Labs/tinkpad-go/internal/daemon"
 	"github.com/MayR-Labs/tinkpad-go/internal/server"
 	"github.com/MayR-Labs/tinkpad-go/internal/state"
@@ -94,7 +96,10 @@ var statusCmd = &cobra.Command{
 		plain("   Since      %s (process %d)", s.Started.Local().Format("Mon 2 Jan, 15:04"), s.PID)
 		plain("   Pads       %d, %d running", s.Pads, s.Numbers.Running)
 		plain("   Projects   %d", s.Projects)
-		plain("   Open in    %s", count(s.Pages, "browser tab"))
+		plain("   Open in    %s", count(s.Pages, "window or tab"))
+		if at := app.Find(); at != "" {
+			plain("   App        %s", at)
+		}
 		plain("   Log        %s", filepath.Join(dir, state.LogFile))
 		if v := version(); s.Version != v {
 			warn("This command is %s. Run `tinkpad` to start using it.", v)
@@ -106,6 +111,9 @@ var statusCmd = &cobra.Command{
 func count(n int, what string) string {
 	if n == 1 {
 		return "1 " + what
+	}
+	if one, two, ok := strings.Cut(what, " or "); ok {
+		return fmt.Sprintf("%d %ss or %ss", n, one, two)
 	}
 	return fmt.Sprintf("%d %ss", n, what)
 }

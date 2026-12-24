@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { html, cx, Icon, Badge, mod, alt, day, clock, took } from './lib.js'
 import { api, del, post, put } from './api.js'
-import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say, tilde, code } from './state.js'
+import { S, draw, shut, set, act, fail, open, newPad, padOf, kindOf, projectOf, say, tilde, code, native } from './state.js'
 import { replace } from './editor.js'
 import { Earlier } from './output.js'
 import { patternOf } from './regex.js'
@@ -68,7 +68,7 @@ function Versions({ pad }) {
 function Settings() {
   const s = S.settings, [programs, setPrograms] = useState([])
   useEffect(() => { api('/programs').then(setPrograms, fail) }, [])
-  const end = () => open('confirm', { title: 'Stop Tinkpad?', text: 'Code that is still running stops too. Your pads are kept for the next time you run tinkpad.', yes: 'Stop it', danger: true, run: act(() => post('/stop')) })
+  const end = () => open('confirm', { title: 'Stop Tinkpad?', text: 'Code that is still running stops too. Your pads are kept for the next time.', yes: 'Stop it', danger: true, run: act(() => post('/stop')) })
   return html`<${Dialog} title="Settings" foot=${html`<button type="button" class="b d" onClick=${end}><${Icon} name="power" />Stop Tinkpad</button><span class="sp"></span><span class="faint small">Tinkpad ${S.version}</span>`}>
     <${Row} label="Theme"><${Seg} label="Theme" value=${s.theme} options=${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]} onChange=${(theme) => set({ theme })} /><//>
     <${Row} label="Colour"><div class="swatches">${accents.map((a) => html`<button type="button" key=${a} data-accent=${a} aria-label=${a} title=${a} aria-pressed=${s.accent === a} onClick=${() => set({ accent: a })}>${s.accent === a && html`<${Icon} name="check" />`}</button>`)}</div><//>
@@ -79,7 +79,7 @@ function Settings() {
     <${Row} label="Keep output in the history" note="Up to 256 KB of each run, on this computer"><button type="button" class=${cx('switch', s.keepOutput && 'on')} role="switch" aria-checked=${s.keepOutput} aria-label="Keep output in the history" onClick=${() => (s.keepOutput ? open('confirm', { title: 'Stop keeping output?', text: 'What earlier runs gave is deleted from the history. Their code stays.', yes: 'Delete it', danger: true, run: () => set({ keepOutput: false }) }) : set({ keepOutput: true }))}></button><//>
     <h3>Programs</h3><p class="muted small">Tinkpad finds these by itself. To use another version in every pad, write its whole path. A pad or a project can have its own: click the version above the code.</p>
     ${programs.map((p) => html`<${Program} key=${p.lang} p=${p} />`)}
-    <h3>Keys</h3><dl class="keys">${[[mod + 'Enter', 'Run'], [mod + '.', 'Stop'], [mod + '/', 'Comment'], [mod + 'F', 'Find in the code'], [alt + 'N', 'New pad'], [alt + 'W', 'Close the pad'], [alt + 'R', 'Reopen the last one closed'], [alt + '1 to 9', 'Go to a pad'], [alt + 'H', 'History'], [alt + 'S', 'Snippets']].map(([k, l]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${l}</dd></div>`)}</dl>
+    <h3>Keys</h3><dl class="keys">${[[mod + 'Enter', 'Run'], [mod + '.', 'Stop'], [mod + '/', 'Comment'], [mod + 'F', 'Find in the code'], [native ? '⌘T' : alt + 'N', 'New pad'], [native ? '⌘W' : alt + 'W', 'Close the pad'], [native ? '⇧⌘T' : alt + 'R', 'Reopen the last one closed'], [alt + '1 to 9', 'Go to a pad'], [alt + 'H', 'History'], [alt + 'S', 'Snippets']].map(([k, l]) => html`<div key=${k}><dt><kbd>${k}</kbd></dt><dd>${l}</dd></div>`)}</dl>
   <//>`
 }
 

@@ -13,10 +13,10 @@ export class ApiError extends Error {
 export const hasToken = () => !!sessionStorage.getItem(KEY)
 
 // signIn trades the code in the address for the key. It returns the pad to show.
-export async function signIn() {
-  const m = location.hash.match(/^#code=([0-9a-f]+)(?:&pad=(\w+))?/)
+export async function signIn(hash = location.hash) {
+  const m = hash.match(/^#code=([0-9a-f]+)(?:&pad=(\w+))?/)
   if (!m) return null
-  history.replaceState(null, '', location.pathname)
+  if (location.hash) history.replaceState(null, '', location.pathname)
   try {
     sessionStorage.setItem(KEY, (await api('/session', { method: 'POST', body: { code: m[1] } })).token)
   } catch (e) {
